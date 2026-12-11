@@ -21,6 +21,10 @@ export function isServiceRoleConfigured(): boolean {
 }
 
 export function getSiteUrl(): string {
-  const url = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+  const url =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.NODE_ENV === 'production'
+      ? 'https://medmindsetwithlx.shahidkhan.site'
+      : 'http://localhost:3000');
   return url.replace(/\/+$/, '');
 }

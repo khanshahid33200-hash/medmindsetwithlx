@@ -34,11 +34,20 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: settings.site_name,
       title: settings.seo_title,
       description: settings.seo_description,
+      images: [
+        {
+          url: '/og-preview.png',
+          width: 1200,
+          height: 630,
+          alt: `${settings.site_name} — Nursing Education & Govt. Exam Preparation`,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title: settings.seo_title,
       description: settings.seo_description,
+      images: ['/og-preview.png'],
     },
     icons: settings.favicon_url
       ? {
