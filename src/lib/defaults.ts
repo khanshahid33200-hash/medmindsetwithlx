@@ -435,7 +435,101 @@ export const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
   },
 ];
 
-export const DEFAULT_PDF_RESOURCES: PdfResource[] = [];
+export const DEFAULT_PDF_RESOURCES: PdfResource[] = [
+  {
+    id: 'pdf-gims-mock-1',
+    title: 'GIMS Free Mock Test-1 (Laxman Sir)',
+    description: 'Free GIMS practice mock test paper curated by Laxman Sir.',
+    category: 'NORCET Preparation',
+    drive_url:
+      'https://drive.google.com/file/d/1UpX0imDp2uDqcl4pCdgTLEJf3UVaaS63/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 1,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+  {
+    id: 'pdf-gims-noida-3dec',
+    title: 'GIMS NOIDA 3 Dec Paper Solution',
+    description:
+      'Solved question paper and detailed review for GIMS Noida 3 December examination.',
+    category: 'Previous Year Papers',
+    drive_url:
+      'https://drive.google.com/file/d/1dx5Qhpenmxn2DIO8xjW6UmVN7ocD8UOi/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 2,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+  {
+    id: 'pdf-placenta-praevia-rcog-2026',
+    title: 'Placenta Praevia RCOG 2026 (MED MINDSET WITH LX)',
+    description:
+      'High-yield OBG & clinical protocol notes on Placenta Praevia based on RCOG 2026 guidelines.',
+    category: 'Guidelines and Protocols',
+    drive_url:
+      'https://drive.google.com/file/d/1w2xpMUeuo2gleSIxX21LTCwUHyhSKuL5/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 3,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+  {
+    id: 'pdf-rrb-ns-23nov-s1',
+    title: 'RRB Nursing Superintendent 23 Nov Shift 1',
+    description: 'RRB Nursing Superintendent 23 November Shift 1 question paper PDF.',
+    category: 'Previous Year Papers',
+    drive_url:
+      'https://drive.google.com/file/d/1ZBV0G0bb0bQoRLnEukolkVZ2tNChZfu-/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 4,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+  {
+    id: 'pdf-rrb-ns-25nov-s1',
+    title: 'RRB Nursing Superintendent 25 Nov Shift 1',
+    description: 'RRB Nursing Superintendent 25 November Shift 1 question paper PDF.',
+    category: 'Previous Year Papers',
+    drive_url:
+      'https://drive.google.com/file/d/1yQ6-ifm4pZpgkQMewHMYhbmyPf2hzr8X/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 5,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+  {
+    id: 'pdf-rrb-ns-25nov-s2',
+    title: 'RRB Nursing Superintendent 25 Nov Shift 2',
+    description: 'RRB Nursing Superintendent 25 November Shift 2 question paper PDF.',
+    category: 'Previous Year Papers',
+    drive_url:
+      'https://drive.google.com/file/d/160ttxGZjrJM5QK1fT6QVeOJPsvPhwLzZ/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 6,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+  {
+    id: 'pdf-rrb-ns-25nov-s3',
+    title: 'RRB Nursing Superintendent 25 Nov Shift 3',
+    description: 'RRB Nursing Superintendent 25 November Shift 3 question paper PDF.',
+    category: 'Previous Year Papers',
+    drive_url:
+      'https://drive.google.com/file/d/1tFrju9lrY5hrbfNw8lTZpOW8D_0NPNTG/view?usp=sharing',
+    cover_image_url: null,
+    display_order: 7,
+    is_published: true,
+    created_at: '2026-12-11T16:00:00Z',
+    updated_at: '2026-12-11T16:00:00Z',
+  },
+];
 export const DEFAULT_VIDEOS: YouTubeVideo[] = [];
 
 export const DEFAULT_COMMUNITY_AWARENESS_VIDEOS: YouTubeVideo[] = [
