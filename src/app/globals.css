@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #ffffff;
+  --bg-surface: #f8fafc;
+  --bg-muted: #f1f5f9;
+  --navy-950: #08172b;
+  --navy-900: #0b1f3a;
+  --navy-700: #243b53;
+  --slate-600: #486581;
+  --slate-500: #627d98;
+  --border-subtle: #e2e8f0;
+  --medical-600: #0d7a5f;
+  --medical-700: #095c47;
+  --medical-50: #edf7f4;
+  --medical-100: #d5ede5;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: var(--navy-900);
+    background-color: var(--bg-page);
+  }
+
+  body {
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    color: var(--navy-900);
+    background-color: var(--bg-page);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--navy-900);
+    letter-spacing: -0.02em;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--medical-600);
+    outline-offset: 2px;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif), Georgia, serif;
+}
