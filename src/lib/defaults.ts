@@ -51,7 +51,7 @@ export const DEFAULT_HERO: HeroContent = {
   teacherPhotoUrl: '/laxman-sir.png',
   teacherCaption: 'Laxman Sir — Founder & Nursing Educator',
   teacherBrief:
-    'Guided by Laxman Sir — Nursing Educator who has cleared 8 central & state government examinations (associated with AIR 03 in his educational profile), sharing concept-first classes and previous year paper analysis.',
+    'Guided by Laxman Sir — Nursing Educator who secured AIR 3 in RML Lucknow and cleared 8 central & state government examinations, sharing concept-first classes and previous year paper analysis.',
   showYoutubeLink: true,
   showInstagramLink: true,
   showWhatsappLink: true,
@@ -120,7 +120,7 @@ export const DEFAULT_FOUNDER: FounderContent = {
   name: 'Laxman Sir',
   designation: 'Founder and Nursing Educator',
   photoUrl: '/laxman-sir.png',
-  airLabel: 'AIR 03 (Subject to confirmation of exact examination context)',
+  airLabel: 'AIR 3 — RML Lucknow',
   examsClearedLabel: '8 Central & State Government Examinations Cleared',
   paragraphs: [
     'Laxman Sir is a nursing educator who guides students preparing for government nursing examinations.',

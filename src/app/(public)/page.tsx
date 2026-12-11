@@ -273,7 +273,9 @@ export default async function HomePage() {
                   href="/about"
                   className="rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-right text-white transition-colors hover:bg-[#243B53]"
                 >
-                  <p className="text-[11px] font-bold tracking-wide text-[#FDE68A]">AIR 03</p>
+                  <p className="text-[11px] font-bold tracking-wide text-[#FDE68A]">
+                    AIR 3 • RML Lucknow
+                  </p>
                   <p className="text-[10px] font-semibold text-slate-100">
                     8 Govt. Exams Cleared
                   </p>

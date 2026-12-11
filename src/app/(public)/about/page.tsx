@@ -84,7 +84,7 @@ export default async function AboutPage() {
                   <p className="text-[11px] font-medium text-[#095C47]">{founder.designation}</p>
                 </div>
                 <div className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-white shadow-sm">
-                  <p className="text-xs font-bold text-[#FDE68A]">AIR 03</p>
+                  <p className="text-xs font-bold text-[#FDE68A]">AIR 3 • RML Lucknow</p>
                   <p className="text-[11px] font-semibold text-slate-100">
                     8 Govt. Exams Cleared
                   </p>

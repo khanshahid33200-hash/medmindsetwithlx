@@ -68,7 +68,7 @@ values
       "primaryButtonHref": "/pdfs",
       "teacherPhotoUrl": "/laxman-sir.png",
       "teacherCaption": "Laxman Sir — Founder & Nursing Educator",
-      "teacherBrief": "Guided by Laxman Sir — Nursing Educator who has cleared 8 central & state government examinations (associated with AIR 03 in his educational profile), sharing concept-first classes and previous year paper analysis.",
+      "teacherBrief": "Guided by Laxman Sir — Nursing Educator who secured AIR 3 in RML Lucknow and cleared 8 central & state government examinations, sharing concept-first classes and previous year paper analysis.",
       "showYoutubeLink": true,
       "showInstagramLink": true,
       "showWhatsappLink": true
@@ -145,11 +145,11 @@ values
       "name": "Laxman Sir",
       "designation": "Founder and Nursing Educator",
       "photoUrl": "/laxman-sir.png",
-      "airLabel": "AIR 03 (Examination context as stated in educational profile)",
+      "airLabel": "AIR 3 — RML Lucknow",
       "examsClearedLabel": "8 Government Examinations Cleared",
       "paragraphs": [
         "Laxman Sir is a nursing educator who guides students preparing for government nursing examinations.",
-        "His preparation journey includes clearing eight central and state government examinations. He is also associated with AIR 03, as stated in his educational profile.",
+        "His preparation journey includes clearing eight central and state government examinations and securing AIR 3 in RML Lucknow.",
         "Through MED MINDSET WITH LX, he shares nursing knowledge, examination strategies, previous-year paper analysis and guidance for nursing aspirants."
       ]
     }'::jsonb,
