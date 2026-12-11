@@ -6,4 +6,5 @@ export const CACHE_TAGS = {
   videos: 'youtube-videos',
   pdfs: 'pdf-resources',
   testSeries: 'test-series',
+  mockExam: 'mock-exam',
 } as const;

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PageHero } from '@/components/PageHero';
 import { SectionHeading } from '@/components/SectionHeading';
 import { getVisibleTestSeries, getWebsiteSettings } from '@/lib/data';
+import { getPublicMockTests } from '@/lib/mock-exam';
 
 export const revalidate = 3600;
 
@@ -14,23 +15,112 @@ export const metadata: Metadata = {
 };
 
 export default async function MockTestsPage() {
-  const [seriesList, settings] = await Promise.all([
+  const [seriesList, settings, liveTests] = await Promise.all([
     getVisibleTestSeries(),
     getWebsiteSettings(),
+    getPublicMockTests(),
   ]);
+
+  const primaryTest = liveTests[0] ?? {
+    id: 'gims-mock-1',
+    slug: 'gims-mock-1',
+    title: 'GIMS Mock Test – 1',
+    exam_title: 'GIMS MOCK TEST – 1',
+    tagline: 'GIMS, Greater Noida · Nursing & General Practice Paper',
+    section: 'Nursing & General',
+    note: 'Independent practice paper by Laxman Sir. Not an official GIMS publication.',
+    duration_minutes: 120,
+    plus_marks: 1,
+    minus_marks: 0.25,
+    is_open: true,
+    question_count: 100,
+  };
 
   return (
     <>
       <PageHero
-        badge="Phase 2 Test Platform Preview"
+        badge="Live Mock Tests & Test Series"
         title="Online Mock"
         highlight="Test Series"
-        description="Practice for nursing examinations with structured test series designed around important examination topics."
+        description="Attempt our 1st live timed nursing mock examination with instant scorecard, answer review, and live merit ranking."
         actions={[
-          { label: 'Explore Study PDFs →', href: '/pdfs', variant: 'primary' },
-          { label: 'Watch YouTube Classes', href: '/videos', variant: 'secondary' },
+          {
+            label: `Start ${primaryTest.title} →`,
+            href: `/mock-tests/${primaryTest.slug}`,
+            variant: 'primary',
+          },
+          {
+            label: 'Live Rank List',
+            href: `/mock-tests/${primaryTest.slug}/ranks`,
+            variant: 'secondary',
+          },
         ]}
       />
+
+      {/* Featured Live Test #1 */}
+      <section className="bg-white pt-10 pb-4 md:pt-14">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="rounded-3xl border border-[#BFE3D8] bg-gradient-to-br from-[#EDF7F4] via-white to-[#F4F8FB] p-6 shadow-md sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-[#0D7A5F] px-3 py-1 text-xs font-bold text-white">
+                  Our 1st Live Test
+                </span>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#0B1F3A] ring-1 ring-slate-200">
+                  {primaryTest.section}
+                </span>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  primaryTest.is_open
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-rose-100 text-rose-800'
+                }`}
+              >
+                {primaryTest.is_open ? '● Live & Open' : 'Closed'}
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-6 lg:grid-cols-[1.3fr_0.7fr] lg:items-center">
+              <div>
+                <h2 className="text-2xl font-bold text-[#0B1F3A] sm:text-3xl">
+                  {primaryTest.title}
+                </h2>
+                <p className="mt-2 text-sm text-[#486581]">{primaryTest.tagline}</p>
+                <div className="mt-4 flex flex-wrap gap-3 text-xs font-semibold text-[#243B53]">
+                  <span className="rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200">
+                    {primaryTest.question_count} Questions
+                  </span>
+                  <span className="rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200">
+                    {primaryTest.duration_minutes} Minutes
+                  </span>
+                  <span className="rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200">
+                    +{primaryTest.plus_marks} / -{primaryTest.minus_marks} Marking
+                  </span>
+                  <span className="rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200">
+                    Auto-Save & Answer Key
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+                <Link
+                  href={`/mock-tests/${primaryTest.slug}`}
+                  className="inline-flex items-center justify-center rounded-full bg-[#0D7A5F] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#095C47]"
+                >
+                  Start Mock Test →
+                </Link>
+                <Link
+                  href={`/mock-tests/${primaryTest.slug}/ranks`}
+                  className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-[#0B1F3A] transition-colors hover:bg-slate-50"
+                >
+                  View Live Rank List
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <section className="bg-white py-12 md:py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -93,16 +183,16 @@ export default async function MockTestsPage() {
       <section className="bg-white pb-14 md:pb-20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 sm:p-9">
-            <span className="inline-flex rounded-full bg-[#0B1F3A] px-3 py-1 text-xs font-semibold text-white uppercase">
-              Coming Soon — Phase 2
+            <span className="inline-flex rounded-full bg-[#0D7A5F] px-3 py-1 text-xs font-semibold text-white uppercase">
+              More Tests Coming Soon
             </span>
             <h2 className="mt-3 text-2xl font-bold text-[#0B1F3A]">
-              Interactive Mock Examination Engine Launching in Phase 2
+              New Subject-Wise & Full-Length Mock Tests Added Regularly
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#486581] sm:text-base">
-              Timed mock attempts, answer key review, and student performance analytics are reserved
-              for Phase 2 of MED MINDSET WITH LX. In the meantime, explore our PDF study notes,
-              YouTube MCQ discussions, and community updates.
+              Start with our 1st live mock paper ({primaryTest.title}) above, check your standing
+              on the Live Rank List, and join our WhatsApp community to get notified whenever new
+              AIIMS NORCET, SGPGI, RML, or RRB mock tests go live.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
