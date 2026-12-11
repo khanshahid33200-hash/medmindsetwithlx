@@ -4,14 +4,14 @@ import Link from 'next/link';
 import { SectionHeading } from '@/components/SectionHeading';
 import { SocialCardsGrid } from '@/components/SocialCardsGrid';
 import { VideoCard, formatPublishedDate } from '@/components/VideoCard';
-import { getHomePageData } from '@/lib/data';
+import { getHomePageData, getWebsiteSettings } from '@/lib/data';
 import { getSiteUrl } from '@/lib/env';
 import { maybeAutoSyncVideos } from '@/lib/youtube';
 
-export const revalidate = 120;
+export const revalidate = 1800;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { settings } = await getHomePageData();
+  const settings = await getWebsiteSettings();
   return {
     title: settings.seo_title,
     description: settings.seo_description,

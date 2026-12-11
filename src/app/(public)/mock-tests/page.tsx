@@ -4,7 +4,7 @@ import { PageHero } from '@/components/PageHero';
 import { SectionHeading } from '@/components/SectionHeading';
 import { getVisibleTestSeries, getWebsiteSettings } from '@/lib/data';
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Mock Tests',

@@ -5,7 +5,7 @@ import { formatPublishedDate } from '@/components/VideoCard';
 import { getEnabledCategories, getVisibleVideos, getWebsiteSettings } from '@/lib/data';
 import { maybeAutoSyncVideos } from '@/lib/youtube';
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: 'Latest Videos',

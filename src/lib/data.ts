@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { unstable_cache, revalidatePath, revalidateTag } from 'next/cache';
 import { createPublicSupabaseClient } from '@/lib/supabase/public';
 import { CACHE_TAGS } from '@/lib/cache-tags';
@@ -57,14 +58,16 @@ export function revalidatePublicSite(tags?: string[]) {
   revalidatePath('/sitemap.xml');
 }
 
-export const getWebsiteSettings = unstable_cache(
+const getCachedWebsiteSettings = unstable_cache(
   async (): Promise<WebsiteSettings> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return DEFAULT_SETTINGS;
 
     const { data, error } = await supabase
       .from('website_settings')
-      .select('*')
+      .select(
+        'id, site_name, tagline, logo_url, favicon_url, seo_title, seo_description, contact_email, contact_phone, contact_location, whatsapp_url, instagram_url, youtube_url, youtube_channel_handle, youtube_channel_id, footer_about, footer_copyright, last_youtube_sync_at, youtube_sync_status, youtube_sync_error, updated_at'
+      )
       .eq('singleton_key', 'default')
       .maybeSingle();
 
@@ -72,10 +75,12 @@ export const getWebsiteSettings = unstable_cache(
     return { ...DEFAULT_SETTINGS, ...(data as Partial<WebsiteSettings>) };
   },
   ['public-website-settings'],
-  { revalidate: 300, tags: [CACHE_TAGS.settings] }
+  { revalidate: 3600, tags: [CACHE_TAGS.settings] }
 );
 
-export const getPageContentSections = unstable_cache(
+export const getWebsiteSettings = cache(getCachedWebsiteSettings);
+
+const getCachedPageContentSections = unstable_cache(
   async (
     pageKey: 'home' | 'about' | 'privacy_policy' | 'disclaimer'
   ): Promise<Record<string, unknown>> => {
@@ -97,17 +102,19 @@ export const getPageContentSections = unstable_cache(
     return map;
   },
   ['public-page-content'],
-  { revalidate: 300, tags: [CACHE_TAGS.content] }
+  { revalidate: 3600, tags: [CACHE_TAGS.content] }
 );
 
-export const getEnabledCategories = unstable_cache(
+export const getPageContentSections = cache(getCachedPageContentSections);
+
+const getCachedEnabledCategories = unstable_cache(
   async (): Promise<EducationalCategory[]> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return DEFAULT_CATEGORIES;
 
     const { data, error } = await supabase
       .from('educational_categories')
-      .select('*')
+      .select('id, name, slug, short_label, description, target_audience, display_order, is_enabled')
       .eq('is_enabled', true)
       .order('display_order', { ascending: true });
 
@@ -115,10 +122,12 @@ export const getEnabledCategories = unstable_cache(
     return data as EducationalCategory[];
   },
   ['public-enabled-categories'],
-  { revalidate: 300, tags: [CACHE_TAGS.categories] }
+  { revalidate: 3600, tags: [CACHE_TAGS.categories] }
 );
 
-export const getActiveAnnouncements = unstable_cache(
+export const getEnabledCategories = cache(getCachedEnabledCategories);
+
+const getCachedActiveAnnouncements = unstable_cache(
   async (): Promise<Announcement[]> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return DEFAULT_ANNOUNCEMENTS;
@@ -126,7 +135,9 @@ export const getActiveAnnouncements = unstable_cache(
     const nowIso = new Date().toISOString();
     const { data, error } = await supabase
       .from('announcements')
-      .select('*')
+      .select(
+        'id, title, slug, summary, body, category_tag, external_url, image_url, status, is_pinned, published_at, scheduled_for, expires_at, created_at, updated_at'
+      )
       .or(`status.eq.published,and(status.eq.scheduled,scheduled_for.lte.${nowIso})`)
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
       .order('is_pinned', { ascending: false })
@@ -137,8 +148,13 @@ export const getActiveAnnouncements = unstable_cache(
     return data as Announcement[];
   },
   ['public-active-announcements'],
-  { revalidate: 180, tags: [CACHE_TAGS.announcements] }
+  { revalidate: 900, tags: [CACHE_TAGS.announcements] }
 );
+
+export const getActiveAnnouncements = cache(getCachedActiveAnnouncements);
+
+const VIDEO_PUBLIC_COLUMNS =
+  'id, youtube_video_id, title, description, thumbnail_url, watch_url, channel_id, category_id, published_at, is_featured, is_visible, show_on_homepage, is_community_awareness, sync_source, last_synced_at';
 
 const getCachedVisibleVideos = unstable_cache(
   async (): Promise<YouTubeVideo[]> => {
@@ -147,7 +163,7 @@ const getCachedVisibleVideos = unstable_cache(
 
     const { data, error } = await supabase
       .from('youtube_videos')
-      .select('*')
+      .select(VIDEO_PUBLIC_COLUMNS)
       .eq('is_visible', true)
       .order('published_at', { ascending: false });
 
@@ -155,7 +171,7 @@ const getCachedVisibleVideos = unstable_cache(
     return data as YouTubeVideo[];
   },
   ['public-visible-videos'],
-  { revalidate: 120, tags: [CACHE_TAGS.videos] }
+  { revalidate: 1800, tags: [CACHE_TAGS.videos] }
 );
 
 export async function getFreshVisibleVideos(): Promise<YouTubeVideo[]> {
@@ -164,7 +180,7 @@ export async function getFreshVisibleVideos(): Promise<YouTubeVideo[]> {
 
   const { data, error } = await supabase
     .from('youtube_videos')
-    .select('*')
+    .select(VIDEO_PUBLIC_COLUMNS)
     .eq('is_visible', true)
     .order('published_at', { ascending: false });
 
@@ -184,14 +200,16 @@ export async function getVisibleVideos(forceFresh = false): Promise<YouTubeVideo
   return cached;
 }
 
-export const getPublishedPdfResources = unstable_cache(
+const getCachedPublishedPdfResources = unstable_cache(
   async (): Promise<PdfResource[]> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return DEFAULT_PDF_RESOURCES;
 
     const { data, error } = await supabase
       .from('pdf_resources')
-      .select('*')
+      .select(
+        'id, title, description, category, drive_url, cover_image_url, display_order, is_published, created_at, updated_at'
+      )
       .eq('is_published', true)
       .order('display_order', { ascending: true })
       .order('created_at', { ascending: false });
@@ -200,17 +218,21 @@ export const getPublishedPdfResources = unstable_cache(
     return data as PdfResource[];
   },
   ['public-pdf-resources'],
-  { revalidate: 300, tags: [CACHE_TAGS.pdfs] }
+  { revalidate: 3600, tags: [CACHE_TAGS.pdfs] }
 );
 
-export const getVisibleTestSeries = unstable_cache(
+export const getPublishedPdfResources = cache(getCachedPublishedPdfResources);
+
+const getCachedVisibleTestSeries = unstable_cache(
   async (): Promise<TestSeriesItem[]> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return DEFAULT_TEST_SERIES;
 
     const { data, error } = await supabase
       .from('test_series')
-      .select('*')
+      .select(
+        'id, title, slug, description, category, tests_count_label, access_info, external_url, status, is_visible, display_order, created_at, updated_at'
+      )
       .eq('is_visible', true)
       .neq('status', 'hidden')
       .order('display_order', { ascending: true });
@@ -219,8 +241,10 @@ export const getVisibleTestSeries = unstable_cache(
     return data as TestSeriesItem[];
   },
   ['public-test-series'],
-  { revalidate: 300, tags: [CACHE_TAGS.testSeries] }
+  { revalidate: 3600, tags: [CACHE_TAGS.testSeries] }
 );
+
+export const getVisibleTestSeries = cache(getCachedVisibleTestSeries);
 
 function mergeSection<T extends object>(fallback: T, raw: unknown): T {
   if (!raw || typeof raw !== 'object') return fallback;

@@ -4,7 +4,7 @@ import { PageHero } from '@/components/PageHero';
 import { UpdatesClient } from '@/components/UpdatesClient';
 import { getActiveAnnouncements } from '@/lib/data';
 
-export const revalidate = 180;
+export const revalidate = 900;
 
 export const metadata: Metadata = {
   title: 'Latest Nursing Updates & Notifications',

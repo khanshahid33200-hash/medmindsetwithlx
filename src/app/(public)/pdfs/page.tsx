@@ -3,7 +3,7 @@ import { PageHero } from '@/components/PageHero';
 import { PdfLibraryClient } from '@/components/PdfLibraryClient';
 import { getPublishedPdfResources } from '@/lib/data';
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Study Materials & PDFs',

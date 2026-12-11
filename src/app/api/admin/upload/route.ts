@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { ok: false, error: 'Image size must be 2 MB or smaller.' },
+        { ok: false, error: 'Image size must be 3 MB or smaller.' },
         { status: 400 }
       );
     }
@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
       .from('site-assets')
       .upload(filePath, buffer, {
         contentType: file.type,
+        cacheControl: '31536000',
         upsert: true,
       });
 
