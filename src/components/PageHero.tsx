@@ -25,47 +25,40 @@ export function PageHero({
   aside,
 }: PageHeroProps) {
   return (
-    <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-[#F8FAFC] via-white to-[#ECFDF5]">
-      <div
-        className="pointer-events-none absolute top-6 right-10 hidden text-[#0D7A5F]/10 lg:block"
-        aria-hidden="true"
-      >
-        <svg width="96" height="96" viewBox="0 0 64 64" fill="currentColor">
-          <rect x="24" y="6" width="16" height="52" rx="4" />
-          <rect x="6" y="24" width="52" height="16" rx="4" />
-        </svg>
-      </div>
-
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+    <section className="bg-glass-canvas relative overflow-hidden border-b border-white/70">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20">
         <div
-          className={`flex flex-col gap-6 ${
-            aside ? 'md:flex-row md:items-end md:justify-between' : ''
+          className={`glass-panel rounded-3xl p-7 sm:p-10 ${
+            aside ? 'flex flex-col gap-6 md:flex-row md:items-end md:justify-between' : ''
           }`}
         >
           <div className="max-w-3xl">
-            <span className="inline-flex items-center rounded-full bg-[#0D7A5F] px-3.5 py-1 text-[11px] font-bold tracking-wider text-white uppercase">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#D4E8DF] bg-white/90 px-3.5 py-1 text-[11px] font-bold tracking-[0.16em] text-[#0B6E53] uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#B8923E]" />
               {badge}
             </span>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#0B1F3A] sm:text-4xl">
+            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-[#061121] sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
               {title}
               {highlight ? (
                 <>
                   {' '}
-                  <span className="text-[#0D7A5F]">{highlight}</span>
+                  <span className="font-editorial italic font-semibold text-[#0B6E53]">
+                    {highlight}
+                  </span>
                 </>
               ) : null}
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#486581]">
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#486581]">
               {description}
             </p>
 
             {actions && actions.length > 0 ? (
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3.5">
                 {actions.map((action) => {
                   const className =
                     action.variant === 'secondary'
-                      ? 'inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] transition-colors hover:border-[#0B1F3A] hover:bg-slate-50'
-                      : 'inline-flex items-center gap-2 rounded-full bg-[#0D7A5F] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#095C47]';
+                      ? 'inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/85 px-6 py-2.5 text-sm font-semibold text-[#061121] backdrop-blur-md transition-all hover:border-[#061121] hover:bg-white'
+                      : 'inline-flex items-center gap-2 rounded-full bg-[#061121] px-7 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#0B6E53]';
 
                   return action.external ? (
                     <a

@@ -53,19 +53,19 @@ export default async function AboutPage() {
       <section className="border-b border-slate-200 bg-white py-14 md:py-16">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5">
-            <div className="relative mx-auto max-w-[360px] rounded-full bg-[#DCFCE7]/75 p-4 sm:p-5">
+            <div className="relative mx-auto max-w-[380px] overflow-hidden rounded-3xl border border-white/90 bg-[#FAF9F6] p-4 pb-0 shadow-[0_20px_50px_-15px_rgba(7,20,38,0.12)]">
               {founder.photoUrl ? (
-                <div className="relative aspect-square w-full overflow-hidden rounded-full bg-white shadow-sm">
+                <div className="relative aspect-square w-full">
                   <Image
                     src={founder.photoUrl}
                     alt={`${founder.name} — ${founder.designation}`}
                     fill
-                    sizes="(max-width: 1024px) 100vw, 360px"
-                    className="object-cover object-top"
+                    sizes="(max-width: 1024px) 100vw, 380px"
+                    className="object-contain object-bottom drop-shadow-[0_12px_24px_rgba(7,20,38,0.14)]"
                   />
                 </div>
               ) : (
-                <div className="flex aspect-square w-full flex-col items-center justify-center rounded-full bg-white p-8 text-center shadow-sm">
+                <div className="flex aspect-square w-full flex-col items-center justify-center p-8 text-center">
                   <Image
                     src={settings.logo_url || '/logo.png'}
                     alt={settings.site_name}
@@ -73,19 +73,19 @@ export default async function AboutPage() {
                     height={55}
                     className="h-11 w-auto object-contain"
                   />
-                  <p className="mt-4 text-lg font-bold text-[#0B1F3A]">{founder.name}</p>
-                  <p className="text-xs font-semibold text-[#095C47]">{founder.designation}</p>
+                  <p className="mt-4 text-lg font-bold text-[#071426]">{founder.name}</p>
+                  <p className="text-xs font-semibold text-[#0B6E53]">{founder.designation}</p>
                 </div>
               )}
 
-              <div className="mt-4 flex flex-col items-end gap-2 sm:absolute sm:right-0 sm:bottom-2 sm:mt-0">
-                <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 shadow-sm">
-                  <p className="text-sm font-bold text-[#0B1F3A]">{founder.name}</p>
-                  <p className="text-[11px] font-medium text-[#095C47]">{founder.designation}</p>
+              <div className="-mx-4 mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E2DC] bg-white px-4 py-3">
+                <div>
+                  <p className="text-sm font-bold text-[#071426]">{founder.name}</p>
+                  <p className="text-[11px] font-medium text-[#0B6E53]">{founder.designation}</p>
                 </div>
-                <div className="rounded-xl bg-[#0B1F3A] px-4 py-2 text-white shadow-sm">
-                  <p className="text-xs font-bold text-[#FDE68A]">AIR 3 • RML Lucknow</p>
-                  <p className="text-[11px] font-semibold text-slate-100">
+                <div className="rounded-lg bg-[#071426] px-3 py-1.5 text-right text-white">
+                  <p className="text-[11px] font-bold text-[#E7D4A5]">AIR 3 • RML Lucknow</p>
+                  <p className="text-[10px] font-medium text-slate-200">
                     8 Govt. Exams Cleared
                   </p>
                 </div>
