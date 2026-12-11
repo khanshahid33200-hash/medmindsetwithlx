@@ -156,25 +156,10 @@ export const getActiveAnnouncements = cache(getCachedActiveAnnouncements);
 const VIDEO_PUBLIC_COLUMNS =
   'id, youtube_video_id, title, description, thumbnail_url, watch_url, channel_id, category_id, published_at, is_featured, is_visible, show_on_homepage, is_community_awareness, sync_source, last_synced_at';
 
-const getCachedVisibleVideos = unstable_cache(
-  async (): Promise<YouTubeVideo[]> => {
-    const supabase = createPublicSupabaseClient();
-    if (!supabase) return DEFAULT_VIDEOS;
+const VIDEO_PUBLIC_COLUMNS_BASE =
+  'id, youtube_video_id, title, description, thumbnail_url, watch_url, channel_id, category_id, published_at, is_featured, is_visible, show_on_homepage, sync_source, last_synced_at';
 
-    const { data, error } = await supabase
-      .from('youtube_videos')
-      .select(VIDEO_PUBLIC_COLUMNS)
-      .eq('is_visible', true)
-      .order('published_at', { ascending: false });
-
-    if (error || !data) return DEFAULT_VIDEOS;
-    return data as YouTubeVideo[];
-  },
-  ['public-visible-videos'],
-  { revalidate: 1800, tags: [CACHE_TAGS.videos] }
-);
-
-export async function getFreshVisibleVideos(): Promise<YouTubeVideo[]> {
+async function queryVisibleVideos(): Promise<YouTubeVideo[]> {
   const supabase = createPublicSupabaseClient();
   if (!supabase) return DEFAULT_VIDEOS;
 
@@ -184,8 +169,29 @@ export async function getFreshVisibleVideos(): Promise<YouTubeVideo[]> {
     .eq('is_visible', true)
     .order('published_at', { ascending: false });
 
-  if (error || !data) return DEFAULT_VIDEOS;
-  return data as YouTubeVideo[];
+  if (!error && data) {
+    return data as YouTubeVideo[];
+  }
+
+  // Fallback if 004_community_awareness_videos.sql has not been applied yet
+  const fallback = await supabase
+    .from('youtube_videos')
+    .select(VIDEO_PUBLIC_COLUMNS_BASE)
+    .eq('is_visible', true)
+    .order('published_at', { ascending: false });
+
+  if (fallback.error || !fallback.data) return DEFAULT_VIDEOS;
+  return fallback.data as YouTubeVideo[];
+}
+
+const getCachedVisibleVideos = unstable_cache(
+  queryVisibleVideos,
+  ['public-visible-videos'],
+  { revalidate: 1800, tags: [CACHE_TAGS.videos] }
+);
+
+export async function getFreshVisibleVideos(): Promise<YouTubeVideo[]> {
+  return queryVisibleVideos();
 }
 
 export async function getVisibleVideos(forceFresh = false): Promise<YouTubeVideo[]> {
