@@ -1,0 +1,817 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+interface MtTestSummary {
+  id: string;
+  slug: string;
+  title: string;
+  category: string | null;
+  subject: string | null;
+  duration_min: number;
+  marks_correct: number;
+  marks_negative: number;
+  price_paise: number;
+  status: 'draft' | 'published' | 'closed';
+  starts_at: string | null;
+  ends_at: string | null;
+  answers_release: 'after_submit' | 'after_window';
+  question_count: number;
+  attempt_count: number;
+}
+
+interface MtTestDetail extends MtTestSummary {
+  description: string | null;
+  instructions: string | null;
+  practice_after_close: boolean;
+  light_deterrents: boolean;
+  shuffle_questions: boolean;
+  shuffle_options: boolean;
+  key_version: number;
+}
+
+interface MtAdminQuestion {
+  id: string;
+  position: number;
+  subject: string | null;
+  body: string;
+  image_url: string | null;
+  options: Array<{ id: 'a' | 'b' | 'c' | 'd'; text: string }>;
+  status: 'active' | 'bonus' | 'dropped';
+  correct_option: 'a' | 'b' | 'c' | 'd';
+  explanation: string;
+}
+
+interface CsvDryRunState {
+  totalRows: number;
+  validCount: number;
+  errors: Array<{ rowNumber: number; column: string; reason: string }>;
+  warnings: string[];
+}
+
+const CSV_TEMPLATE = [
+  'question_text,option_a,option_b,option_c,option_d,correct_option,explanation,subject,image_url',
+  '"Normal adult resting heart rate?","40-60","60-100","100-120","120-140",b,"Normal adult resting heart rate is 60-100 bpm.",Physiology,',
+].join('\n');
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+export function MtAdminManager() {
+  const [tests, setTests] = useState<MtTestSummary[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Create draft form
+  const [newTitle, setNewTitle] = useState('');
+  const [newSlug, setNewSlug] = useState('');
+  const [newDuration, setNewDuration] = useState(120);
+  const [newPriceRupees, setNewPriceRupees] = useState(10);
+  const [creating, setCreating] = useState(false);
+
+  // Selected test editor
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<MtTestDetail | null>(null);
+  const [questions, setQuestions] = useState<MtAdminQuestion[]>([]);
+  const [attemptCount, setAttemptCount] = useState(0);
+  const [tab, setTab] = useState<'settings' | 'questions' | 'csv'>('settings');
+
+  // Question form
+  const [editingQId, setEditingQId] = useState<string | null>(null);
+  const [qBody, setQBody] = useState('');
+  const [qSubject, setQSubject] = useState('');
+  const [qOptA, setQOptA] = useState('');
+  const [qOptB, setQOptB] = useState('');
+  const [qOptC, setQOptC] = useState('');
+  const [qOptD, setQOptD] = useState('');
+  const [qCorrect, setQCorrect] = useState<'a' | 'b' | 'c' | 'd'>('a');
+  const [qExplanation, setQExplanation] = useState('');
+  const [qStatus, setQStatus] = useState<'active' | 'bonus' | 'dropped'>('active');
+  const [savingQ, setSavingQ] = useState(false);
+
+  // CSV import
+  const [csvText, setCsvText] = useState('');
+  const [dryRun, setDryRun] = useState<CsvDryRunState | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const loadTests = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/mt/tests');
+      const json = (await res.json()) as {
+        tests?: MtTestSummary[];
+        error?: { message: string };
+      };
+      if (res.ok && json.tests) {
+        setTests(json.tests);
+      } else if (json.error) {
+        setFeedback({ ok: false, text: json.error.message });
+      }
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  const loadDetail = useCallback(async (testId: string) => {
+    const res = await fetch(`/api/admin/mt/tests/${testId}`);
+    const json = (await res.json()) as {
+      test?: MtTestDetail;
+      questions?: MtAdminQuestion[];
+      attemptCount?: number;
+      error?: { message: string };
+    };
+    if (res.ok && json.test) {
+      setDetail(json.test);
+      setQuestions(json.questions ?? []);
+      setAttemptCount(json.attemptCount ?? 0);
+    } else if (json.error) {
+      setFeedback({ ok: false, text: json.error.message });
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTests();
+  }, [loadTests]);
+
+  async function handleCreateTest(e: React.FormEvent) {
+    e.preventDefault();
+    setCreating(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/mt/tests', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          title: newTitle,
+          slug: newSlug || slugify(newTitle),
+          duration_min: Number(newDuration),
+          price_paise: Math.max(0, Math.round(Number(newPriceRupees) * 100)),
+        }),
+      });
+      const json = (await res.json()) as {
+        test?: { id: string; title: string };
+        error?: { message: string };
+      };
+      if (!res.ok || !json.test) {
+        setFeedback({ ok: false, text: json.error?.message || 'Could not create test.' });
+        return;
+      }
+      setNewTitle('');
+      setNewSlug('');
+      setFeedback({ ok: true, text: `Draft test "${json.test.title}" created.` });
+      await loadTests();
+      setSelectedId(json.test.id);
+      await loadDetail(json.test.id);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail) return;
+    setFeedback(null);
+    const res = await fetch(`/api/admin/mt/tests/${detail.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        title: detail.title,
+        slug: detail.slug,
+        category: detail.category || '',
+        subject: detail.subject || '',
+        description: detail.description || '',
+        instructions: detail.instructions || '',
+        duration_min: Number(detail.duration_min),
+        marks_correct: Number(detail.marks_correct),
+        marks_negative: Number(detail.marks_negative),
+        price_paise: Number(detail.price_paise),
+        answers_release: detail.answers_release,
+        practice_after_close: detail.practice_after_close,
+        light_deterrents: detail.light_deterrents,
+        shuffle_questions: detail.shuffle_questions,
+        shuffle_options: detail.shuffle_options,
+      }),
+    });
+    const json = (await res.json()) as { error?: { message: string } };
+    if (!res.ok) {
+      setFeedback({ ok: false, text: json.error?.message || 'Failed to save settings.' });
+      return;
+    }
+    setFeedback({ ok: true, text: 'Test settings saved.' });
+    await loadTests();
+  }
+
+  async function handlePublishOrClose(action: 'publish' | 'close') {
+    if (!detail) return;
+    setFeedback(null);
+    const res = await fetch(`/api/admin/mt/tests/${detail.id}/${action}`, { method: 'POST' });
+    const json = (await res.json()) as {
+      test?: { status: 'draft' | 'published' | 'closed' };
+      error?: { message: string };
+    };
+    if (!res.ok) {
+      setFeedback({ ok: false, text: json.error?.message || `Failed to ${action} test.` });
+      return;
+    }
+    setFeedback({
+      ok: true,
+      text: action === 'publish' ? 'Mock test published!' : 'Mock test closed.',
+    });
+    await Promise.all([loadTests(), loadDetail(detail.id)]);
+  }
+
+  function resetQuestionForm() {
+    setEditingQId(null);
+    setQBody('');
+    setQSubject('');
+    setQOptA('');
+    setQOptB('');
+    setQOptC('');
+    setQOptD('');
+    setQCorrect('a');
+    setQExplanation('');
+    setQStatus('active');
+  }
+
+  function startEditQuestion(q: MtAdminQuestion) {
+    setEditingQId(q.id);
+    setQBody(q.body);
+    setQSubject(q.subject || '');
+    setQOptA(q.options.find((o) => o.id === 'a')?.text || '');
+    setQOptB(q.options.find((o) => o.id === 'b')?.text || '');
+    setQOptC(q.options.find((o) => o.id === 'c')?.text || '');
+    setQOptD(q.options.find((o) => o.id === 'd')?.text || '');
+    setQCorrect(q.correct_option);
+    setQExplanation(q.explanation || '');
+    setQStatus(q.status);
+  }
+
+  async function handleSaveQuestion(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail) return;
+    setSavingQ(true);
+    setFeedback(null);
+    try {
+      const options = [
+        { id: 'a' as const, text: qOptA },
+        { id: 'b' as const, text: qOptB },
+        { id: 'c' as const, text: qOptC },
+        { id: 'd' as const, text: qOptD },
+      ];
+
+      const res = await fetch('/api/admin/mt/questions', {
+        method: editingQId ? 'PATCH' : 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          editingQId
+            ? {
+                id: editingQId,
+                ...(attemptCount === 0
+                  ? { subject: qSubject, body: qBody, options }
+                  : {}),
+                correct_option: qCorrect,
+                explanation: qExplanation,
+                status: qStatus,
+              }
+            : {
+                test_id: detail.id,
+                subject: qSubject,
+                body: qBody,
+                options,
+                correct_option: qCorrect,
+                explanation: qExplanation,
+                status: qStatus,
+              }
+        ),
+      });
+
+      const json = (await res.json()) as { error?: { message: string } };
+      if (!res.ok) {
+        setFeedback({ ok: false, text: json.error?.message || 'Failed to save question.' });
+        return;
+      }
+      resetQuestionForm();
+      setFeedback({ ok: true, text: editingQId ? 'Question updated.' : 'Question added.' });
+      await Promise.all([loadTests(), loadDetail(detail.id)]);
+    } finally {
+      setSavingQ(false);
+    }
+  }
+
+  async function handleDeleteQuestion(id: string) {
+    if (!detail) return;
+    const res = await fetch('/api/admin/mt/questions', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    const json = (await res.json()) as { error?: { message: string } };
+    if (!res.ok) {
+      setFeedback({ ok: false, text: json.error?.message || 'Could not delete question.' });
+      return;
+    }
+    setFeedback({ ok: true, text: 'Question deleted.' });
+    await Promise.all([loadTests(), loadDetail(detail.id)]);
+  }
+
+  async function handleCsvAction(mode: 'dry_run' | 'commit') {
+    if (!detail || !csvText.trim()) return;
+    setImporting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/mt/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ test_id: detail.id, mode, csv: csvText }),
+      });
+      const json = (await res.json()) as CsvDryRunState & {
+        inserted?: number;
+        error?: { message: string };
+      };
+      if (!res.ok) {
+        setFeedback({ ok: false, text: json.error?.message || 'CSV import failed.' });
+        return;
+      }
+      if (mode === 'dry_run') {
+        setDryRun({
+          totalRows: json.totalRows,
+          validCount: json.validCount,
+          errors: json.errors ?? [],
+          warnings: json.warnings ?? [],
+        });
+      } else {
+        setDryRun(null);
+        setCsvText('');
+        setFeedback({
+          ok: true,
+          text: `Imported ${json.inserted ?? 0} questions into "${detail.title}".`,
+        });
+        await Promise.all([loadTests(), loadDetail(detail.id)]);
+      }
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function downloadTemplate() {
+    const blob = new Blob([CSV_TEMPLATE], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mock-test-questions-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-[#0B1F3A]">Mock Test Management</h1>
+        <p className="mt-1 text-sm text-[#486581]">
+          Create paid (₹10) or free (₹0) mock tests, add questions manually or via CSV, and publish.
+        </p>
+      </div>
+
+      {feedback ? (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            feedback.ok
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-rose-200 bg-rose-50 text-rose-900'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
+
+      {/* Create Draft Test */}
+      <form
+        onSubmit={handleCreateTest}
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
+      >
+        <h2 className="text-base font-bold text-[#0B1F3A]">Create New Draft Mock Test</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <label className="block text-xs font-semibold text-[#243B53]">Title *</label>
+            <input
+              type="text"
+              required
+              value={newTitle}
+              onChange={(e) => {
+                setNewTitle(e.target.value);
+                if (!newSlug) setNewSlug(slugify(e.target.value));
+              }}
+              placeholder="e.g., AIIMS NORCET Mock Test 2"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D7A5F] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#243B53]">Slug *</label>
+            <input
+              type="text"
+              required
+              value={newSlug}
+              onChange={(e) => setNewSlug(slugify(e.target.value))}
+              placeholder="norcet-mock-2"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D7A5F] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#243B53]">Duration (Min)</label>
+            <input
+              type="number"
+              min={1}
+              max={300}
+              value={newDuration}
+              onChange={(e) => setNewDuration(Number(e.target.value))}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D7A5F] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#243B53]">Price (₹, 0 = Free)</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                type="number"
+                min={0}
+                value={newPriceRupees}
+                onChange={(e) => setNewPriceRupees(Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D7A5F] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={creating}
+                className="shrink-0 rounded-xl bg-[#0D7A5F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
+              >
+                {creating ? '...' : 'Create'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      {/* Tests List */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <h2 className="text-base font-bold text-[#0B1F3A]">All Mock Tests ({tests.length})</h2>
+        {loadingList ? (
+          <p className="mt-3 text-sm text-[#627D98]">Loading mock tests...</p>
+        ) : tests.length === 0 ? (
+          <p className="mt-3 text-sm text-[#627D98]">
+            No `mt_tests` created yet. Create a draft above (make sure migration `008_mt_foundation.sql` has been run in Supabase).
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs font-semibold text-[#627D98] uppercase">
+                  <th className="px-3 py-2">Title</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Price</th>
+                  <th className="px-3 py-2">Questions</th>
+                  <th className="px-3 py-2">Attempts</th>
+                  <th className="px-3 py-2 text-right">Manage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tests.map((t) => (
+                  <tr
+                    key={t.id}
+                    className={selectedId === t.id ? 'bg-[#EDF7F4]/60' : 'hover:bg-slate-50'}
+                  >
+                    <td className="px-3 py-2.5">
+                      <p className="font-semibold text-[#0B1F3A]">{t.title}</p>
+                      <p className="text-xs text-[#627D98]">{t.slug}</p>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
+                          t.status === 'published'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : t.status === 'closed'
+                              ? 'bg-slate-200 text-slate-700'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 font-medium">
+                      {t.price_paise === 0 ? 'Free' : `₹${(t.price_paise / 100).toFixed(0)}`}
+                    </td>
+                    <td className="px-3 py-2.5">{t.question_count}</td>
+                    <td className="px-3 py-2.5">{t.attempt_count}</td>
+                    <td className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(t.id);
+                          void loadDetail(t.id);
+                        }}
+                        className="rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17355E]"
+                      >
+                        Edit / Questions
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Selected Test Editor */}
+      {detail ? (
+        <div className="rounded-2xl border border-[#BFE3D8] bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-xl font-bold text-[#0B1F3A]">{detail.title}</h2>
+              <p className="text-xs text-[#627D98]">
+                Status: <strong>{detail.status}</strong> · Questions: <strong>{questions.length}</strong> · Attempts:{' '}
+                <strong>{attemptCount}</strong>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {detail.status !== 'published' ? (
+                <button
+                  type="button"
+                  onClick={() => void handlePublishOrClose('publish')}
+                  className="rounded-full bg-[#0D7A5F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#095C47]"
+                >
+                  Publish Test
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handlePublishOrClose('close')}
+                  className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Close Test
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2 border-b border-slate-100 pb-3">
+            {(['settings', 'questions', 'csv'] as const).map((tKey) => (
+              <button
+                key={tKey}
+                type="button"
+                onClick={() => setTab(tKey)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold uppercase ${
+                  tab === tKey
+                    ? 'bg-[#0B1F3A] text-white'
+                    : 'border border-slate-200 bg-white text-[#486581]'
+                }`}
+              >
+                {tKey === 'csv'
+                  ? 'CSV Import'
+                  : tKey === 'questions'
+                    ? `Questions (${questions.length})`
+                    : 'Settings'}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'settings' ? (
+            <form onSubmit={handleSaveSettings} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#243B53]">Title</label>
+                <input
+                  type="text"
+                  value={detail.title}
+                  onChange={(e) => setDetail({ ...detail, title: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#243B53]">Duration (Min)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={300}
+                  value={detail.duration_min}
+                  onChange={(e) => setDetail({ ...detail, duration_min: Number(e.target.value) })}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#243B53]">Price (Paise, 1000 = ₹10)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={detail.price_paise}
+                  onChange={(e) => setDetail({ ...detail, price_paise: Number(e.target.value) })}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#243B53]">Marks Correct (+)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={detail.marks_correct}
+                  onChange={(e) => setDetail({ ...detail, marks_correct: Number(e.target.value) })}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#243B53]">Marks Negative (-)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={detail.marks_negative}
+                  onChange={(e) => setDetail({ ...detail, marks_negative: Number(e.target.value) })}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#243B53]">Answer Review Release</label>
+                <select
+                  value={detail.answers_release}
+                  onChange={(e) =>
+                    setDetail({
+                      ...detail,
+                      answers_release: e.target.value as 'after_submit' | 'after_window',
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="after_window">After Test Window Closes</option>
+                  <option value="after_submit">Immediately After Submit</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#0D7A5F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#095C47]"
+                >
+                  Save Settings
+                </button>
+              </div>
+            </form>
+          ) : null}
+
+          {tab === 'questions' ? (
+            <div className="mt-5 space-y-6">
+              <form onSubmit={handleSaveQuestion} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-[#0B1F3A]">
+                    {editingQId ? 'Edit Question' : 'Add Question'}
+                  </h3>
+                  {editingQId ? (
+                    <button
+                      type="button"
+                      onClick={resetQuestionForm}
+                      className="text-xs font-semibold text-[#486581] underline"
+                    >
+                      Cancel Edit
+                    </button>
+                  ) : null}
+                </div>
+                <textarea
+                  required
+                  rows={2}
+                  value={qBody}
+                  onChange={(e) => setQBody(e.target.value)}
+                  placeholder="Question text..."
+                  disabled={Boolean(editingQId && attemptCount > 0)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input required value={qOptA} onChange={(e) => setQOptA(e.target.value)} placeholder="Option A" disabled={Boolean(editingQId && attemptCount > 0)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100" />
+                  <input required value={qOptB} onChange={(e) => setQOptB(e.target.value)} placeholder="Option B" disabled={Boolean(editingQId && attemptCount > 0)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100" />
+                  <input required value={qOptC} onChange={(e) => setQOptC(e.target.value)} placeholder="Option C" disabled={Boolean(editingQId && attemptCount > 0)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100" />
+                  <input required value={qOptD} onChange={(e) => setQOptD(e.target.value)} placeholder="Option D" disabled={Boolean(editingQId && attemptCount > 0)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100" />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <select value={qCorrect} onChange={(e) => setQCorrect(e.target.value as 'a' | 'b' | 'c' | 'd')} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="a">Correct: A</option>
+                    <option value="b">Correct: B</option>
+                    <option value="c">Correct: C</option>
+                    <option value="d">Correct: D</option>
+                  </select>
+                  <select value={qStatus} onChange={(e) => setQStatus(e.target.value as 'active' | 'bonus' | 'dropped')} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="active">Status: Active</option>
+                    <option value="bonus">Status: Bonus</option>
+                    <option value="dropped">Status: Dropped</option>
+                  </select>
+                  <input value={qSubject} onChange={(e) => setQSubject(e.target.value)} placeholder="Subject (optional)" className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+                </div>
+                <input value={qExplanation} onChange={(e) => setQExplanation(e.target.value)} placeholder="Explanation (optional)" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+                <button
+                  type="submit"
+                  disabled={savingQ}
+                  className="rounded-full bg-[#0D7A5F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#095C47]"
+                >
+                  {savingQ ? 'Saving...' : editingQId ? 'Update Question' : 'Add Question'}
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {questions.map((q) => (
+                  <div key={q.id} className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#0B1F3A]">
+                        #{q.position} {q.body}
+                      </p>
+                      <div className="flex shrink-0 gap-2 text-xs">
+                        <button type="button" onClick={() => startEditQuestion(q)} className="font-semibold text-[#0D7A5F]">Edit</button>
+                        {attemptCount === 0 ? (
+                          <button type="button" onClick={() => void handleDeleteQuestion(q.id)} className="font-semibold text-rose-600">Delete</button>
+                        ) : null}
+                      </div>
+                    </div>
+                    <p className="mt-1 text-xs text-[#627D98]">
+                      Correct: <strong>{q.correct_option.toUpperCase()}</strong> · Status: {q.status}
+                      {q.subject ? ` · ${q.subject}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'csv' ? (
+            <div className="mt-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#486581]">
+                  Max 500 rows, 1 MB. Required header: <code>question_text,option_a,option_b,option_c,option_d,correct_option,explanation,subject,image_url</code>
+                </p>
+                <button
+                  type="button"
+                  onClick={downloadTemplate}
+                  className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-[#0B1F3A]"
+                >
+                  Download CSV Template
+                </button>
+              </div>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setCsvText(await file.text());
+                    setDryRun(null);
+                  }
+                }}
+                className="block text-xs text-[#486581]"
+              />
+              <textarea
+                rows={6}
+                value={csvText}
+                onChange={(e) => {
+                  setCsvText(e.target.value);
+                  setDryRun(null);
+                }}
+                placeholder="Paste CSV content here or upload a .csv file above..."
+                className="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs"
+              />
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={importing || !csvText.trim()}
+                  onClick={() => void handleCsvAction('dry_run')}
+                  className="rounded-full bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  Dry Run (Validate)
+                </button>
+                {dryRun && dryRun.errors.length === 0 && dryRun.validCount > 0 ? (
+                  <button
+                    type="button"
+                    disabled={importing}
+                    onClick={() => void handleCsvAction('commit')}
+                    className="rounded-full bg-[#0D7A5F] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    Commit Import ({dryRun.validCount} Questions)
+                  </button>
+                ) : null}
+              </div>
+
+              {dryRun ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <p className="font-semibold text-[#0B1F3A]">
+                    Dry Run: {dryRun.validCount} / {dryRun.totalRows} valid rows · {dryRun.errors.length} error(s)
+                  </p>
+                  {dryRun.warnings.map((w, i) => (
+                    <p key={i} className="mt-1 text-amber-700">⚠ {w}</p>
+                  ))}
+                  {dryRun.errors.map((err, i) => (
+                    <p key={i} className="mt-1 text-rose-700">
+                      Row {err.rowNumber} ({err.column}): {err.reason}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

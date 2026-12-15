@@ -19,6 +19,7 @@ const ADMIN_NAV = [
   { href: '/admin/about', label: 'About Us & Legal' },
   { href: '/admin/videos', label: 'YouTube Videos' },
   { href: '/admin/pdfs', label: 'PDF Resources' },
+  { href: '/admin/mock-tests', label: 'Mock Test Management' },
   { href: '/admin/test-series', label: 'Test Series' },
   { href: '/admin/announcements', label: 'Updates' },
   { href: '/admin/categories', label: 'Categories' },
