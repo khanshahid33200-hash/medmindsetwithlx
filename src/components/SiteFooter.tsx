@@ -119,11 +119,20 @@ export function SiteFooter({ settings }: SiteFooterProps) {
               Policies
             </h3>
             <div className="mt-4 flex flex-col gap-2 text-xs text-slate-300">
+              <Link href="/terms-and-conditions" className="hover:text-white">
+                Terms &amp; Conditions
+              </Link>
+              <Link href="/refund-policy" className="hover:text-white">
+                Refunds &amp; Cancellations
+              </Link>
               <Link href="/privacy-policy" className="hover:text-white">
                 Privacy Policy
               </Link>
               <Link href="/disclaimer" className="hover:text-white">
                 Disclaimer
+              </Link>
+              <Link href="/contact" className="hover:text-white">
+                Contact Us
               </Link>
             </div>
           </div>

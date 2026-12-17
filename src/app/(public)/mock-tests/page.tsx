@@ -140,7 +140,9 @@ export default async function MockTestsPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="rounded-full bg-[#EDF7F4] px-3 py-1 text-xs font-semibold text-[#095C47]">
-                        {t.price_paise === 0 ? 'Free Test' : `₹${(t.price_paise / 100).toFixed(0)}`}
+                        {t.price_paise === 0
+                          ? '₹0 INR (Free)'
+                          : `₹${(t.price_paise / 100).toFixed(0)} INR`}
                       </span>
                       <span className="text-xs font-medium text-[#627D98]">
                         {t.question_count} Qs · {t.duration_min} min
@@ -195,7 +197,7 @@ export default async function MockTestsPage() {
                       </span>
                       <span className="rounded-full bg-[#0B1F3A] px-3 py-0.5 text-[11px] font-semibold text-white">
                         {series.access_info ||
-                          (series.status === 'coming_soon' ? 'Coming Soon' : 'Available')}
+                          (series.status === 'coming_soon' ? '₹10 INR / Test (Upcoming)' : '₹10 INR / Test')}
                       </span>
                     </div>
 
@@ -232,6 +234,39 @@ export default async function MockTestsPage() {
 
       <section className="bg-white pb-14 md:pb-20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
+          <div className="mb-8 rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6">
+            <h2 className="text-lg font-bold text-[#0B1F3A]">
+              Educational Products &amp; Pricing (INR)
+            </h2>
+            <p className="mt-1 text-xs text-[#486581]">
+              All online mock tests and digital practice papers are priced transparently in Indian
+              Rupees (INR) with permanent test access and instant scorecards.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-[#095C47]">Single Mock Test Pass</p>
+                <p className="mt-1 text-lg font-extrabold text-[#0B1F3A]">₹10 INR</p>
+                <p className="mt-1 text-xs text-[#627D98]">
+                  Timed CBT mock test, official rank list &amp; unlimited practice re-attempts.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-[#095C47]">GIMS Pilot Mock Test – 1</p>
+                <p className="mt-1 text-lg font-extrabold text-[#0B1F3A]">₹0 INR (Free) / ₹10 INR</p>
+                <p className="mt-1 text-xs text-[#627D98]">
+                  100 MCQs · 120 minutes · Nursing &amp; General practice paper.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-[#095C47]">Study PDFs &amp; Video Classes</p>
+                <p className="mt-1 text-lg font-extrabold text-[#0B1F3A]">₹0 INR (Free)</p>
+                <p className="mt-1 text-xs text-[#627D98]">
+                  Curated nursing notes, previous year papers &amp; YouTube classes.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 sm:p-9">
             <span className="inline-flex rounded-full bg-[#0D7A5F] px-3 py-1 text-xs font-semibold text-white uppercase">
               More Tests Coming Soon
@@ -280,7 +315,9 @@ export default async function MockTestsPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="rounded-full bg-[#EDF7F4] px-3 py-1 text-xs font-semibold text-[#095C47]">
-                        {t.price_paise === 0 ? 'Free Test' : `₹${(t.price_paise / 100).toFixed(0)}`}
+                        {t.price_paise === 0
+                          ? '₹0 INR (Free)'
+                          : `₹${(t.price_paise / 100).toFixed(0)} INR`}
                       </span>
                       <span className="text-xs font-medium text-[#627D98]">
                         {t.question_count} Qs · {t.duration_min} min

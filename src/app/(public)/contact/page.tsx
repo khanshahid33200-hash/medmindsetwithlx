@@ -26,7 +26,40 @@ export default async function ContactPage() {
       />
 
       <section className="bg-white py-12 md:py-16">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6">
+        <div className="mx-auto max-w-4xl space-y-8 px-4 sm:px-6">
+          <div className="grid gap-4 rounded-2xl border border-[#D1FAE5] bg-[#EDF7F4] p-6 sm:grid-cols-3">
+            <div>
+              <p className="text-[11px] font-bold tracking-wider text-[#095C47] uppercase">
+                Organization
+              </p>
+              <p className="mt-1 text-sm font-bold text-[#0B1F3A]">{settings.site_name}</p>
+              <p className="mt-0.5 text-xs text-[#486581]">Nursing Education & Online Mock Tests</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold tracking-wider text-[#095C47] uppercase">
+                Support Email
+              </p>
+              <a
+                href={`mailto:${settings.contact_email}`}
+                className="mt-1 inline-block text-sm font-semibold text-[#0B1F3A] underline"
+              >
+                {settings.contact_email}
+              </a>
+              <p className="mt-0.5 text-xs text-[#486581]">Response within 24–48 hours</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold tracking-wider text-[#095C47] uppercase">
+                {settings.contact_phone ? 'Phone & Location' : 'Location'}
+              </p>
+              {settings.contact_phone ? (
+                <p className="mt-1 text-sm font-semibold text-[#0B1F3A]">{settings.contact_phone}</p>
+              ) : null}
+              <p className="mt-0.5 text-xs text-[#486581]">
+                {settings.contact_location || 'India (Online Educational Platform)'}
+              </p>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
             <h2 className="text-xl font-bold text-[#0B1F3A]">Send Your Message</h2>
             <p className="mt-1.5 text-sm text-[#486581]">
