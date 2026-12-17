@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
 import type { Announcement, PdfResource } from '@/types/database';
 
 interface StudentProfile {
@@ -110,6 +112,7 @@ export function MtStudentDashboard({
   announcements: Announcement[];
   pdfResources: PdfResource[];
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<DashTab>('home');
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
@@ -197,6 +200,14 @@ export function MtStudentDashboard({
     }
   }
 
+  async function handleSignOut() {
+    const supabase = createBrowserSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    router.push('/login');
+  }
+
   if (loading) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#486581]">
@@ -257,13 +268,22 @@ export function MtStudentDashboard({
                 </h2>
                 <p className="text-xs text-[#627D98]">{data.profile.email}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setTab('available')}
-                className="min-h-[44px] rounded-full bg-[#0D7A5F] px-5 text-xs font-semibold text-white hover:bg-[#095C47]"
-              >
-                Browse Mock Tests →
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab('available')}
+                  className="min-h-[44px] rounded-full bg-[#0D7A5F] px-5 text-xs font-semibold text-white hover:bg-[#095C47]"
+                >
+                  Browse Mock Tests →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="min-h-[44px] rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-[#486581] hover:bg-slate-50"
+                >
+                  Sign Out
+                </button>
+              </div>
             </div>
           </div>
 

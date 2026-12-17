@@ -48,12 +48,12 @@ export default async function MockTestsPage() {
         actions={[
           {
             label: `Start ${primaryTest.title} →`,
-            href: `/mock-tests/${primaryTest.slug}`,
+            href: `/mock-tests/exam/${primaryTest.slug}`,
             variant: 'primary',
           },
           {
-            label: 'Live Rank List',
-            href: `/mock-tests/${primaryTest.slug}/ranks`,
+            label: 'Student Dashboard',
+            href: '/dashboard',
             variant: 'secondary',
           },
         ]}
@@ -107,16 +107,16 @@ export default async function MockTestsPage() {
 
               <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
                 <Link
-                  href={`/mock-tests/${primaryTest.slug}`}
+                  href={`/mock-tests/exam/${primaryTest.slug}`}
                   className="inline-flex items-center justify-center rounded-full bg-[#0D7A5F] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#095C47]"
                 >
-                  Start Mock Test →
+                  Start Mock Test (Login Required) →
                 </Link>
                 <Link
-                  href={`/mock-tests/${primaryTest.slug}/ranks`}
+                  href={`/mock-tests/exam/${primaryTest.slug}/leaderboard`}
                   className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-[#0B1F3A] transition-colors hover:bg-slate-50"
                 >
-                  View Live Rank List
+                  View Leaderboard
                 </Link>
               </div>
             </div>
