@@ -68,12 +68,16 @@ function getOrCreateDeviceId(): string {
   }
 }
 
-function formatTimer(ms: number): string {
+function splitTimer(ms: number): { hh: string; mm: string; ss: string } {
   const sec = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
-  return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+  return {
+    hh: String(h).padStart(2, '0'),
+    mm: String(m).padStart(2, '0'),
+    ss: String(s).padStart(2, '0'),
+  };
 }
 
 export function MtExamEngine({ slug }: { slug: string }) {
@@ -565,6 +569,21 @@ export function MtExamEngine({ slug }: { slug: string }) {
     return { answered, marked, unanswered: paper.length - answered };
   }, [paper, responses]);
 
+  const subjectGroups = useMemo(() => {
+    const groups: Array<{ subject: string; items: Array<{ id: string; idx: number }> }> = [];
+    const byName = new Map<string, Array<{ id: string; idx: number }>>();
+    paper.forEach((item, idx) => {
+      const label = item.subject?.trim() || test?.subject?.trim() || 'Questions';
+      const arr = byName.get(label) ?? [];
+      arr.push({ id: item.id, idx });
+      byName.set(label, arr);
+    });
+    for (const [subject, items] of byName.entries()) {
+      groups.push({ subject, items });
+    }
+    return groups;
+  }, [paper, test?.subject]);
+
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-8 text-center">
@@ -607,213 +626,286 @@ export function MtExamEngine({ slug }: { slug: string }) {
   }
 
   // ---------------------------------------------------------------------------
-  // ACTIVE EXAM SCREEN (Mobile-first 360px+)
+  // ACTIVE EXAM SCREEN (Classic Two-Column CBT Layout, Mobile-first 360px+)
   // ---------------------------------------------------------------------------
   if (attemptId && paper.length > 0) {
     const q = paper[currentIndex];
     const resp = responses[q.id];
     const isRed = remainingMs <= 60 * 1000;
     const isAmber = !isRed && remainingMs <= 10 * 60 * 1000;
+    const clock = splitTimer(remainingMs);
+    const subjectLabel = q.subject?.trim() || test.subject?.trim() || 'Nursing & General';
 
-    return (
-      <div className="space-y-4 pb-24 lg:pb-8">
-        <div className="sr-only" aria-live="polite">
-          {announcement}
-        </div>
-
-        {/* Sticky Top Bar */}
-        <div className="sticky top-16 z-20 flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur-md sm:px-5">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-bold text-[#0B1F3A] sm:text-base">{test.title}</h1>
-            <p className="text-[11px] text-[#627D98]">
-              Q {currentIndex + 1}/{paper.length} · <span className="font-semibold">{saveBadge}</span>
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              className={`rounded-full px-3 py-1 font-mono text-xs font-bold sm:text-sm ${
-                isRed
-                  ? 'bg-rose-100 text-rose-800'
-                  : isAmber
-                    ? 'bg-amber-100 text-amber-900'
-                    : 'bg-slate-100 text-[#0B1F3A]'
-              }`}
-            >
-              {formatTimer(remainingMs)}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setPaletteOpenMobile((p) => !p)}
-              className="min-h-[38px] rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0B1F3A] lg:hidden"
-            >
-              Palette
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setConfirmSubmit(true)}
-              className="min-h-[38px] rounded-full bg-[#0D7A5F] px-3.5 text-xs font-semibold text-white hover:bg-[#095C47]"
-            >
-              Submit
-            </button>
-          </div>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-          {/* Question Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <span className="text-xs font-bold text-[#0D7A5F]">
-                Question {currentIndex + 1}
-                {q.subject ? ` · ${q.subject}` : ''}
-              </span>
-              <span className="text-xs text-[#627D98]">
-                +{test.marks_correct} / -{test.marks_negative}
-              </span>
+    const renderPaletteGrid = (onPick?: () => void) => (
+      <div className="space-y-4">
+        {subjectGroups.map((group) => (
+          <div key={group.subject}>
+            <div className="bg-[#E5E7EB] px-3 py-1.5 text-center text-xs font-semibold text-[#1F2937]">
+              {group.subject}
             </div>
-
-            <div
-              className={`relative mt-4 ${test.light_deterrents ? 'select-none' : ''}`}
-              onContextMenu={test.light_deterrents ? (e) => e.preventDefault() : undefined}
-            >
-              <p className="text-base leading-relaxed font-medium text-[#0B1F3A]">{q.body}</p>
-              {q.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={q.image_url}
-                  alt={`Question ${currentIndex + 1} diagram`}
-                  loading="lazy"
-                  className="mt-4 max-h-72 rounded-xl border border-slate-200 object-contain"
-                />
-              ) : null}
-            </div>
-
-            <div className="mt-5 space-y-3" role="radiogroup" aria-label={`Question ${currentIndex + 1} options`}>
-              {q.options.map((opt) => {
-                const selected = resp?.o === opt.id;
-                return (
-                  <label
-                    key={opt.id}
-                    className={`flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm transition-colors ${
-                      selected
-                        ? 'border-[#0D7A5F] bg-[#EDF7F4] font-semibold text-[#0B1F3A]'
-                        : 'border-slate-200 bg-white text-[#243B53] hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`q-${q.id}`}
-                      checked={selected}
-                      onChange={() => updateAnswer(q.id, opt.id)}
-                      className="mt-0.5 h-4 w-4 accent-[#0D7A5F]"
-                    />
-                    <span className="font-bold uppercase text-[#0B1F3A]">{opt.id}.</span>
-                    <span className="flex-1 leading-relaxed">{opt.text}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Desktop Right Palette */}
-          <aside className="hidden rounded-2xl border border-slate-200 bg-white p-5 lg:block">
-            <h2 className="text-sm font-bold text-[#0B1F3A]">Question Palette</h2>
-            <p className="mt-1 text-xs text-[#627D98]">
-              Answered: {counts.answered} · Review: {counts.marked} · Left: {counts.unanswered}
-            </p>
-            <div className="mt-4 grid grid-cols-5 gap-2">
-              {paper.map((item, idx) => {
-                const r = responses[item.id];
+            <div className="grid grid-cols-5 gap-2 p-3 sm:grid-cols-6 lg:grid-cols-5">
+              {group.items.map(({ id, idx }) => {
+                const r = responses[id];
+                const isCur = idx === currentIndex;
                 const isAns = Boolean(r?.o);
                 const isRev = Boolean(r?.r);
                 const isVis = visited.has(idx);
-                let style = 'border-slate-300 bg-slate-100 text-slate-700';
-                let cue = '';
-                if (isAns && isRev) {
-                  style = 'border-amber-400 bg-amber-100 text-amber-950';
-                  cue = '✓⚑';
+
+                let cls = 'bg-[#E5E7EB] text-[#374151] hover:bg-[#D1D5DB]';
+                if (isCur) {
+                  cls = 'bg-[#1D63B8] text-white ring-2 ring-[#1D63B8]/30';
                 } else if (isRev) {
-                  style = 'border-purple-300 bg-purple-100 text-purple-900';
-                  cue = '⚑';
+                  cls = 'bg-[#B91C1C] text-white';
                 } else if (isAns) {
-                  style = 'border-emerald-400 bg-emerald-100 text-emerald-900';
-                  cue = '✓';
+                  cls = 'bg-[#15803D] text-white';
                 } else if (isVis) {
-                  style = 'border-rose-300 bg-rose-100 text-rose-900';
+                  cls = 'bg-[#D97706] text-white';
                 }
+
                 return (
                   <button
-                    key={item.id}
+                    key={id}
                     type="button"
-                    onClick={() => navigateTo(idx)}
-                    className={`min-h-[40px] rounded-lg border text-xs font-bold ${style} ${
-                      idx === currentIndex ? 'ring-2 ring-[#0B1F3A]' : ''
-                    }`}
+                    onClick={() => {
+                      navigateTo(idx);
+                      onPick?.();
+                    }}
+                    className={`flex h-9 w-full items-center justify-center rounded-md text-xs font-bold transition-colors ${cls}`}
                   >
                     {idx + 1}
-                    {cue ? <span className="ml-0.5 text-[10px]">{cue}</span> : null}
                   </button>
                 );
               })}
             </div>
-            <button
-              type="button"
-              onClick={() => setConfirmSubmit(true)}
-              className="mt-6 min-h-[44px] w-full rounded-full bg-[#0D7A5F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#095C47]"
-            >
-              Submit Test
-            </button>
-          </aside>
+          </div>
+        ))}
+      </div>
+    );
+
+    return (
+      <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-md">
+        <div className="sr-only" aria-live="polite">
+          {announcement}
         </div>
 
-        {/* Sticky Bottom Bar */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-md lg:static lg:rounded-2xl lg:border">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={currentIndex === 0}
-                onClick={() => navigateTo(Math.max(0, currentIndex - 1))}
-                className="min-h-[44px] rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-[#0B1F3A] disabled:opacity-40"
-              >
-                ← Prev
-              </button>
-              <button
-                type="button"
-                onClick={() => updateAnswer(q.id, resp?.o ?? null, true)}
-                className="min-h-[44px] rounded-full border border-purple-300 bg-purple-50 px-3.5 text-xs font-semibold text-purple-900"
-              >
-                {resp?.r ? 'Unmark ⚑' : 'Review ⚑'}
-              </button>
-              <button
-                type="button"
-                disabled={!resp?.o}
-                onClick={() => updateAnswer(q.id, null)}
-                className="min-h-[44px] rounded-full border border-slate-300 bg-white px-3.5 text-xs font-semibold text-[#486581] disabled:opacity-40"
-              >
-                Clear
-              </button>
+        <div className="grid lg:grid-cols-[1fr_300px]">
+          {/* LEFT MAIN QUESTION COLUMN */}
+          <div className="flex min-h-[calc(100vh-3rem)] flex-col justify-between border-slate-200 lg:border-r">
+            <div>
+              {/* Top Grey Title Bar */}
+              <div className="flex items-center justify-between gap-2 bg-[#E5E7EB] px-4 py-2.5 sm:px-6">
+                <h1 className="truncate text-sm font-bold text-[#1F2937] sm:text-base">
+                  Online Test - {test.title}
+                </h1>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="text-[11px] font-medium text-[#4B5563]">{saveBadge}</span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold lg:hidden ${
+                      isRed
+                        ? 'bg-rose-100 text-rose-800'
+                        : isAmber
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-white text-[#1F2937]'
+                    }`}
+                  >
+                    {clock.hh}:{clock.mm}:{clock.ss}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpenMobile((p) => !p)}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#1F2937] lg:hidden"
+                  >
+                    Palette
+                  </button>
+                </div>
+              </div>
+
+              {/* Question Body */}
+              <div className="p-4 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <h2 className="text-base font-bold text-[#1F2937] sm:text-lg">
+                    {subjectLabel} - Question {currentIndex + 1}
+                  </h2>
+                  <span className="text-xs font-medium text-[#6B7280]">
+                    +{test.marks_correct} / -{test.marks_negative}
+                  </span>
+                </div>
+
+                <div
+                  className={`mt-5 ${test.light_deterrents ? 'select-none' : ''}`}
+                  onContextMenu={test.light_deterrents ? (e) => e.preventDefault() : undefined}
+                >
+                  <p className="text-base leading-relaxed text-[#1F2937]">{q.body}</p>
+                  {q.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={q.image_url}
+                      alt={`Question ${currentIndex + 1} diagram`}
+                      loading="lazy"
+                      className="mt-4 max-h-72 rounded-lg border border-slate-200 object-contain"
+                    />
+                  ) : null}
+                </div>
+
+                {/* Options */}
+                <div
+                  className="mt-6 space-y-3"
+                  role="radiogroup"
+                  aria-label={`Question ${currentIndex + 1} options`}
+                >
+                  {q.options.map((opt) => {
+                    const selected = resp?.o === opt.id;
+                    return (
+                      <label
+                        key={opt.id}
+                        className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm text-[#1F2937] transition-colors hover:bg-slate-50"
+                      >
+                        <input
+                          type="radio"
+                          name={`q-${q.id}`}
+                          checked={selected}
+                          onChange={() => updateAnswer(q.id, opt.id)}
+                          className="sr-only"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${
+                            selected
+                              ? 'border-[#15803D] bg-[#15803D] text-white'
+                              : 'border-slate-400 bg-white text-transparent'
+                          }`}
+                        >
+                          ✓
+                        </span>
+                        <span className="font-semibold uppercase text-[#374151]">{opt.id}.</span>
+                        <span className="flex-1 text-[15px] leading-relaxed">{opt.text}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            <button
-              type="button"
-              disabled={currentIndex === paper.length - 1}
-              onClick={() => navigateTo(Math.min(paper.length - 1, currentIndex + 1))}
-              className="min-h-[44px] rounded-full bg-[#0B1F3A] px-5 text-xs font-semibold text-white disabled:opacity-40"
-            >
-              Save & Next →
-            </button>
+            {/* Bottom Controls + Legend */}
+            <div className="border-t border-slate-200 bg-white px-4 py-4 sm:px-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateAnswer(q.id, resp?.o ?? null, true)}
+                    className="min-h-[38px] rounded-full bg-[#B91C1C] px-4 text-xs font-semibold text-white hover:bg-[#991B1B]"
+                  >
+                    {resp?.r ? 'Marked ★' : 'Mark for review'}
+                  </button>
+
+                  <div className="inline-flex overflow-hidden rounded-full bg-[#1D63B8] text-xs font-semibold text-white">
+                    <button
+                      type="button"
+                      disabled={currentIndex === 0}
+                      onClick={() => navigateTo(Math.max(0, currentIndex - 1))}
+                      className="min-h-[38px] border-r border-white/25 px-4 hover:bg-[#1E40AF] disabled:opacity-45"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={currentIndex === paper.length - 1}
+                      onClick={() => navigateTo(Math.min(paper.length - 1, currentIndex + 1))}
+                      className="min-h-[38px] px-4 hover:bg-[#1E40AF] disabled:opacity-45"
+                    >
+                      Next
+                    </button>
+                  </div>
+
+                  {resp?.o ? (
+                    <button
+                      type="button"
+                      onClick={() => updateAnswer(q.id, null)}
+                      className="min-h-[38px] rounded-full border border-slate-300 px-3.5 text-xs font-semibold text-[#4B5563] hover:bg-slate-50"
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setConfirmSubmit(true)}
+                  className="min-h-[38px] rounded-full bg-[#15803D] px-5 text-xs font-semibold text-white hover:bg-[#166534]"
+                >
+                  Submit Test
+                </button>
+              </div>
+
+              {/* Legend */}
+              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-xs text-[#4B5563]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#1D63B8]" /> Current
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D1D5DB]" /> Not Attempted
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#15803D]" /> Answered
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" /> Not Answered
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#B91C1C]" /> Review
+                </span>
+              </div>
+            </div>
           </div>
+
+          {/* RIGHT SIDEBAR: TIME LEFT + PALETTE */}
+          <aside className="hidden bg-[#F8FAFC] lg:block">
+            <div className="bg-[#E5E7EB] px-4 py-2.5 text-center text-sm font-bold text-[#1F2937]">
+              Time Left
+            </div>
+            <div className="grid grid-cols-3 gap-2 bg-white px-4 py-5 text-center">
+              <div>
+                <p
+                  className={`text-2xl font-bold ${
+                    isRed ? 'text-[#B91C1C]' : isAmber ? 'text-[#D97706]' : 'text-[#1F2937]'
+                  }`}
+                >
+                  {clock.hh}
+                </p>
+                <p className="text-[11px] text-[#6B7280]">hours</p>
+              </div>
+              <div>
+                <p
+                  className={`text-2xl font-bold ${
+                    isRed ? 'text-[#B91C1C]' : isAmber ? 'text-[#D97706]' : 'text-[#1F2937]'
+                  }`}
+                >
+                  {clock.mm}
+                </p>
+                <p className="text-[11px] text-[#6B7280]">minutes</p>
+              </div>
+              <div>
+                <p
+                  className={`text-2xl font-bold ${
+                    isRed ? 'text-[#B91C1C]' : isAmber ? 'text-[#D97706]' : 'text-[#1F2937]'
+                  }`}
+                >
+                  {clock.ss}
+                </p>
+                <p className="text-[11px] text-[#6B7280]">seconds</p>
+              </div>
+            </div>
+
+            <div className="max-h-[calc(100vh-14rem)] overflow-y-auto">{renderPaletteGrid()}</div>
+          </aside>
         </div>
 
         {/* Mobile Palette Sheet */}
         {paletteOpenMobile ? (
           <div className="fixed inset-0 z-40 flex items-end bg-slate-900/40 lg:hidden">
-            <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-[#0B1F3A]">Question Palette</h2>
+            <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-3xl bg-white p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-[#1F2937]">Question Palette</h2>
                 <button
                   type="button"
                   onClick={() => setPaletteOpenMobile(false)}
@@ -822,30 +914,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
                   Close
                 </button>
               </div>
-              <div className="mt-4 grid grid-cols-5 gap-2">
-                {paper.map((item, idx) => {
-                  const r = responses[item.id];
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        navigateTo(idx);
-                        setPaletteOpenMobile(false);
-                      }}
-                      className={`min-h-[42px] rounded-lg border text-xs font-bold ${
-                        r?.o
-                          ? 'border-emerald-400 bg-emerald-100 text-emerald-900'
-                          : r?.r
-                            ? 'border-purple-300 bg-purple-100 text-purple-900'
-                            : 'border-slate-300 bg-slate-50 text-slate-700'
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
+              {renderPaletteGrid(() => setPaletteOpenMobile(false))}
             </div>
           </div>
         ) : null}
@@ -875,7 +944,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleSubmit(false)}
-                    className="min-h-[44px] rounded-full bg-[#0D7A5F] px-5 text-sm font-semibold text-white"
+                    className="min-h-[44px] rounded-full bg-[#15803D] px-5 text-sm font-semibold text-white"
                   >
                     {submitting ? 'Submitting...' : 'Confirm Submit'}
                   </button>

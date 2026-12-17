@@ -10,10 +10,10 @@ export default async function MtExamPage({
   const { slug } = await params;
 
   return (
-    <section className="py-8 md:py-12">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+    <main className="min-h-screen bg-[#ECEFF3] px-2 py-3 sm:px-6 sm:py-6">
+      <div className="mx-auto max-w-6xl">
         <MtExamEngine slug={slug} />
       </div>
-    </section>
+    </main>
   );
 }
