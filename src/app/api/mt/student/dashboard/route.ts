@@ -11,12 +11,12 @@ export async function GET() {
     const fallbackCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
     const [
-      { data: profileRow },
+      profileRes,
       { data: tests },
-      { data: accessRows },
+      accessRes,
       { data: attempts },
       { data: allFirstResults },
-      { data: orders },
+      ordersRes,
       { data: verifiedPayments },
     ] = await Promise.all([
       db
@@ -66,6 +66,40 @@ export async function GET() {
         .order('created_at', { ascending: false })
         .limit(50),
     ]);
+
+    // Fallback to base 008 columns if migration 013 has not been applied yet
+    let profileRow = profileRes.data as Record<string, unknown> | null;
+    if (profileRes.error) {
+      const { data: baseProfile } = await db
+        .from('mt_student_profiles')
+        .select('student_id, email, full_name, avatar_url, nickname, phone, created_at')
+        .eq('student_id', student.studentId)
+        .maybeSingle();
+      profileRow = baseProfile as Record<string, unknown> | null;
+    }
+
+    let accessRows = (accessRes.data ?? []) as Array<Record<string, unknown>>;
+    if (accessRes.error) {
+      const { data: baseAccess } = await db
+        .from('mt_access')
+        .select('test_id, order_id, granted_at, revoked_at')
+        .eq('student_id', student.studentId)
+        .order('granted_at', { ascending: false });
+      accessRows = (baseAccess ?? []) as Array<Record<string, unknown>>;
+    }
+
+    let orders = (ordersRes.data ?? []) as Array<Record<string, unknown>>;
+    if (ordersRes.error) {
+      const { data: baseOrders } = await db
+        .from('mt_orders')
+        .select(
+          'id, test_id, amount_paise, payment_method, status, cf_order_id, cf_payment_id, paid_at, created_at'
+        )
+        .eq('student_id', student.studentId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      orders = (baseOrders ?? []) as Array<Record<string, unknown>>;
+    }
 
     const profile = profileRow
       ? { ...profileRow, student_code: profileRow.student_code || fallbackCode }
@@ -119,10 +153,10 @@ export async function GET() {
       if (anyUnlocked) {
         const { data: latestAcc } = await db
           .from('mt_access')
-          .select('test_id, order_id, access_source, bundle_id, granted_at, revoked_at')
+          .select('test_id, order_id, granted_at, revoked_at')
           .eq('student_id', student.studentId)
           .order('granted_at', { ascending: false });
-        refreshedAccessRows = latestAcc;
+        refreshedAccessRows = (latestAcc ?? []) as Array<Record<string, unknown>>;
       }
     }
 
