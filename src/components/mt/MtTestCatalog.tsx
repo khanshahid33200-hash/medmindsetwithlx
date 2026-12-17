@@ -1,0 +1,427 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+
+export interface MtCatalogItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  description?: string;
+  duration_min: number;
+  question_count: number;
+  max_marks: number;
+  price_paise: number;
+  status?: string;
+  owned: boolean;
+  purchase_type?: 'Single' | 'Bundle';
+  purchase_date?: string;
+  attempted?: boolean;
+  schedule_label?: string;
+  language_label?: string;
+}
+
+interface MtTestCatalogProps {
+  items: MtCatalogItem[];
+  heading?: string;
+  highlightWord?: string;
+  subtitle?: string;
+  showAttemptedTab?: boolean;
+  showPurchasedFilter?: boolean;
+  buyingTestId?: string | null;
+  onBuyTest?: (item: MtCatalogItem) => void;
+  emptyMessage?: string;
+}
+
+function formatShortDate(iso?: string): string {
+  if (!iso) return 'Always Available';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Always Available';
+  return d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function MtTestCatalog({
+  items,
+  heading = 'All Mock Tests &',
+  highlightWord = 'Live',
+  subtitle = 'Attempt timed CBT mock tests, check all-India rankings, and review detailed solutions.',
+  showAttemptedTab = false,
+  showPurchasedFilter = false,
+  buyingTestId = null,
+  onBuyTest,
+  emptyMessage = 'No mock tests match your current filter.',
+}: MtTestCatalogProps) {
+  const [search, setSearch] = useState('');
+  const [topTab, setTopTab] = useState<'all' | 'attempted'>('all');
+  const [pillFilter, setPillFilter] = useState<string>('all');
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      if (item.category?.trim()) set.add(item.category.trim());
+    }
+    return Array.from(set);
+  }, [items]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((item) => {
+      if (topTab === 'attempted' && !item.attempted) return false;
+      if (pillFilter === 'purchased' && !item.owned) return false;
+      if (pillFilter === 'free' && item.price_paise !== 0) return false;
+      if (pillFilter === 'live' && item.status === 'closed') return false;
+      if (
+        pillFilter !== 'all' &&
+        pillFilter !== 'purchased' &&
+        pillFilter !== 'free' &&
+        pillFilter !== 'live' &&
+        item.category !== pillFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q)
+      );
+    });
+  }, [items, search, topTab, pillFilter]);
+
+  async function handleShare(item: MtCatalogItem) {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/mock-tests/exam/${item.slug}`
+        : `/mock-tests/exam/${item.slug}`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({
+          title: item.title,
+          text: `Attempt ${item.title} on MED MINDSET WITH LX`,
+          url,
+        });
+        return;
+      }
+    } catch {
+      // Fallback to clipboard copy
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        setCopiedSlug(item.slug);
+        setTimeout(() => setCopiedSlug((prev) => (prev === item.slug ? null : prev)), 2000);
+      }
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Top Search & Tabs Bar */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:px-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-md">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search mock tests..."
+              className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] py-2 pr-9 pl-3.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#00B5E2] focus:bg-white focus:outline-none"
+            />
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </div>
+
+          <div className="flex items-center gap-5 border-t border-slate-100 pt-2.5 text-sm font-semibold sm:border-t-0 sm:pt-0">
+            <button
+              type="button"
+              onClick={() => setTopTab('all')}
+              className={`relative flex items-center gap-2 pb-1 transition-colors ${
+                topTab === 'all' ? 'text-[#0099C2]' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <span>All Tests</span>
+              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                Live
+              </span>
+              {topTab === 'all' ? (
+                <span className="absolute right-0 -bottom-1 left-0 h-0.5 rounded-full bg-[#00B5E2]" />
+              ) : null}
+            </button>
+
+            {showAttemptedTab ? (
+              <button
+                type="button"
+                onClick={() => setTopTab('attempted')}
+                className={`relative pb-1 transition-colors ${
+                  topTab === 'attempted' ? 'text-[#0099C2]' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <span>Attempted</span>
+                {topTab === 'attempted' ? (
+                  <span className="absolute right-0 -bottom-1 left-0 h-0.5 rounded-full bg-[#00B5E2]" />
+                ) : null}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Heading + Filter Pills */}
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-xl font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
+            {heading} <span className="text-[#16A34A]">{highlightWord}</span> Tests
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">{subtitle}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPillFilter('all')}
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+              pillFilter === 'all'
+                ? 'bg-[#00B5E2] text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            All Tests ({items.length})
+          </button>
+
+          {showPurchasedFilter ? (
+            <button
+              type="button"
+              onClick={() => setPillFilter('purchased')}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                pillFilter === 'purchased'
+                  ? 'bg-[#00B5E2] text-white shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Purchased ({items.filter((i) => i.owned).length})
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setPillFilter('live')}
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+              pillFilter === 'live'
+                ? 'bg-[#00B5E2] text-white shadow-xs'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            Live Tests
+          </button>
+
+          {items.some((i) => i.price_paise === 0) ? (
+            <button
+              type="button"
+              onClick={() => setPillFilter('free')}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                pillFilter === 'free'
+                  ? 'bg-[#00B5E2] text-white shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Free
+            </button>
+          ) : null}
+
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setPillFilter(cat)}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                pillFilter === cat
+                  ? 'bg-[#00B5E2] text-white shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 3-Column Card Grid */}
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          {emptyMessage}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((item) => {
+            const isClosed = item.status === 'closed';
+            const isFree = item.price_paise === 0;
+            const canStart = item.owned || isFree;
+            const priceRupees = (item.price_paise / 100).toFixed(0);
+
+            return (
+              <article
+                key={`${item.owned ? 'owned' : 'avail'}-${item.id}`}
+                className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition hover:border-slate-300 hover:shadow-md"
+              >
+                <div className="p-4 pb-3.5">
+                  {/* Top Badges Row */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isClosed ? (
+                      <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-slate-700 uppercase">
+                        CLOSED
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded bg-[#E11D48] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                        LIVE TEST
+                      </span>
+                    )}
+
+                    {isFree ? (
+                      <span className="rounded bg-[#22C55E] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                        FREE
+                      </span>
+                    ) : item.owned ? (
+                      <span className="rounded bg-[#16A34A] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                        {item.purchase_type ? `${item.purchase_type} · OWNED` : 'UNLOCKED'}
+                      </span>
+                    ) : (
+                      <span className="rounded bg-[#0B1F3A] px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white">
+                        ₹{priceRupees}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Test Title */}
+                  <h3 className="mt-3 line-clamp-2 min-h-[2.75rem] text-[15px] leading-snug font-bold text-[#0F172A]">
+                    {item.title}
+                  </h3>
+
+                  {/* Compact Stats Row */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-slate-600">
+                    <span className="inline-flex items-center gap-1">
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        className="h-3.5 w-3.5 text-slate-400"
+                      >
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <path d="M14 2v6h6" />
+                      </svg>
+                      {item.question_count} Questions
+                    </span>
+                    <span className="text-slate-300">|</span>
+                    <span>{item.duration_min} Mins.</span>
+                    <span className="text-slate-300">|</span>
+                    <span>{item.max_marks} Marks</span>
+                  </div>
+
+                  {/* Schedule / Action Row */}
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                      >
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                      </svg>
+                      <span className="truncate">
+                        {item.owned && item.purchase_date
+                          ? `Unlocked ${formatShortDate(item.purchase_date)}`
+                          : item.schedule_label || item.category || 'Always Available'}
+                      </span>
+                    </span>
+
+                    {canStart || !onBuyTest ? (
+                      <Link
+                        href={`/mock-tests/exam/${item.slug}`}
+                        className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#00B5E2] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0099C2]"
+                      >
+                        {canStart ? 'Start Now' : `Unlock ₹${priceRupees}`}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={buyingTestId === item.id}
+                        onClick={() => onBuyTest(item)}
+                        className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#22C55E] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#16A34A] disabled:opacity-60"
+                      >
+                        {buyingTestId === item.id ? 'Opening...' : `Buy ₹${priceRupees}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Footer Strip */}
+                <div className="flex items-center justify-between border-t border-slate-100 bg-[#F8FAFC] px-4 py-2 text-[11px] font-medium text-slate-500">
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-sky-100 text-[9px] font-bold text-sky-700">
+                      A
+                    </span>
+                    <span className="truncate">
+                      {item.language_label || `English · ${item.category}`}
+                    </span>
+                  </span>
+
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/mock-tests/exam/${item.slug}/leaderboard`}
+                      className="font-semibold text-slate-600 hover:text-[#0099C2]"
+                    >
+                      Ranks
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare(item)}
+                      className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-[#0099C2]"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        className="h-3.5 w-3.5"
+                      >
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+                      </svg>
+                      {copiedSlug === item.slug ? 'Copied!' : 'Share'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

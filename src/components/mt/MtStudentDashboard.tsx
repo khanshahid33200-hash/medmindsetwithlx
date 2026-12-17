@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
+import { MtTestCatalog, type MtCatalogItem } from '@/components/mt/MtTestCatalog';
 import { PDF_CATEGORIES, type PdfResource } from '@/types/database';
 
 type SidebarTab = 'home' | 'tests' | 'materials' | 'payments' | 'profile';
@@ -828,110 +829,54 @@ export function MtStudentDashboard({
           {/* 2. MY MOCK TESTS                                               */}
           {/* ============================================================== */}
           {tab === 'tests' ? (
-            <div className="space-y-8">
-              {/* A. Purchased Tests */}
-              <section className="space-y-4">
-                <h2 className="text-lg font-bold text-[#0B1F3A]">
-                  Purchased Tests ({data.purchasedTests.length})
-                </h2>
-                {data.purchasedTests.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-[#627D98]">
-                    No purchased mock tests yet. Choose a test from Available Tests below to buy
-                    and unlock.
-                  </div>
-                ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {data.purchasedTests.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex flex-col justify-between rounded-2xl border border-[#BFE3D8] bg-white p-5"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="rounded-full bg-[#EDF7F4] px-2.5 py-0.5 font-bold text-[#095C47]">
-                              {t.purchase_type}
-                            </span>
-                            <span className="text-[#627D98]">{t.category}</span>
-                          </div>
-                          <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">{t.title}</h3>
-                          <p className="mt-2 text-xs text-[#486581]">
-                            Purchased: {formatDate(t.purchase_date)} · {t.duration_min} min · Max{' '}
-                            {t.max_marks} marks
-                          </p>
-                        </div>
-                        <Link
-                          href={`/mock-tests/exam/${t.slug}`}
-                          className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white hover:bg-[#095C47]"
-                        >
-                          Attempt Test →
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* B. Available Tests */}
-              <section className="space-y-4">
-                <h2 className="text-lg font-bold text-[#0B1F3A]">
-                  Available Tests ({data.availableTests.length})
-                </h2>
-                {data.availableTests.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-[#627D98]">
-                    You own all currently published mock tests!
-                  </div>
-                ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {data.availableTests.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-[#243B53]">
-                              {t.category}
-                            </span>
-                            <span className="font-extrabold text-[#0D7A5F]">
-                              {t.price_paise === 0
-                                ? '₹0 (Free)'
-                                : `₹${(t.price_paise / 100).toFixed(0)} INR`}
-                            </span>
-                          </div>
-                          <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">{t.title}</h3>
-                          {t.description ? (
-                            <p className="mt-1.5 text-xs text-[#486581]">{t.description}</p>
-                          ) : null}
-                          <p className="mt-2 text-xs text-[#627D98]">
-                            {t.question_count} Qs · {t.duration_min} min · Max {t.max_marks} marks
-                          </p>
-                        </div>
-
-                        {t.price_paise === 0 ? (
-                          <Link
-                            href={`/mock-tests/exam/${t.slug}`}
-                            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white"
-                          >
-                            Attempt Free Test →
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={buyingTestId === t.id}
-                            onClick={() => void handleBuyNow(t)}
-                            className="mt-4 min-h-[44px] w-full rounded-full bg-[#0B1F3A] px-4 text-xs font-semibold text-white hover:bg-[#17355E] disabled:opacity-60"
-                          >
-                            {buyingTestId === t.id
-                              ? 'Opening Cashfree...'
-                              : `Buy Now — ₹${(t.price_paise / 100).toFixed(0)}`}
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
+            <MtTestCatalog
+              items={[
+                ...data.purchasedTests.map(
+                  (t): MtCatalogItem => ({
+                    id: t.id,
+                    slug: t.slug,
+                    title: t.title,
+                    category: t.category,
+                    duration_min: t.duration_min,
+                    question_count: t.question_count,
+                    max_marks: t.max_marks,
+                    price_paise: 0,
+                    status: t.status,
+                    owned: true,
+                    purchase_type: t.purchase_type,
+                    purchase_date: t.purchase_date,
+                    attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
+                  })
+                ),
+                ...data.availableTests.map(
+                  (t): MtCatalogItem => ({
+                    id: t.id,
+                    slug: t.slug,
+                    title: t.title,
+                    category: t.category,
+                    description: t.description,
+                    duration_min: t.duration_min,
+                    question_count: t.question_count,
+                    max_marks: t.max_marks,
+                    price_paise: t.price_paise,
+                    status: 'published',
+                    owned: false,
+                    attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
+                  })
+                ),
+              ]}
+              heading="My Mock Tests &"
+              highlightWord="Live"
+              subtitle="Attempt your unlocked mock tests, unlock new papers, and compare your all-India ranking."
+              showAttemptedTab
+              showPurchasedFilter
+              buyingTestId={buyingTestId}
+              onBuyTest={(item) => {
+                const found = data.availableTests.find((a) => a.id === item.id);
+                if (found) void handleBuyNow(found);
+              }}
+              emptyMessage="No mock tests match your search or filter."
+            />
           ) : null}
 
           {/* ============================================================== */}

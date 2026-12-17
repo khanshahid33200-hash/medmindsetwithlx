@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHero } from '@/components/PageHero';
 import { SectionHeading } from '@/components/SectionHeading';
+import { MtTestCatalog, type MtCatalogItem } from '@/components/mt/MtTestCatalog';
 import { getVisibleTestSeries, getWebsiteSettings } from '@/lib/data';
 import { getPublicMockTests } from '@/lib/mock-exam';
 import { getPublishedMtTests } from '@/lib/mt/public';
@@ -128,51 +129,28 @@ export default async function MockTestsPage() {
       </section>
 
       {mtTests.length > 0 ? (
-        <section className="bg-white py-6">
+        <section className="bg-[#F8FAFC] py-8 md:py-10">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <SectionHeading
-              title="Published Mock Tests"
+            <MtTestCatalog
+              items={mtTests.map(
+                (t): MtCatalogItem => ({
+                  id: t.id,
+                  slug: t.slug,
+                  title: t.title,
+                  category: t.category || 'Nursing Officer',
+                  description: t.description || undefined,
+                  duration_min: t.duration_min,
+                  question_count: t.question_count,
+                  max_marks: Number((t.question_count * t.marks_correct).toFixed(2)),
+                  price_paise: t.price_paise,
+                  status: 'published',
+                  owned: false,
+                })
+              )}
+              heading="Recommended Live Tests &"
+              highlightWord="Mock"
               subtitle="Sign in with Google to take timed mock tests, auto-save progress, and view official rankings."
             />
-            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {mtTests.map((t) => (
-                <article
-                  key={t.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#EDF7F4] px-3 py-1 text-xs font-semibold text-[#095C47]">
-                        {t.price_paise === 0
-                          ? '₹0 INR (Free)'
-                          : `₹${(t.price_paise / 100).toFixed(0)} INR`}
-                      </span>
-                      <span className="text-xs font-medium text-[#627D98]">
-                        {t.question_count} Qs · {t.duration_min} min
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-lg font-bold text-[#0B1F3A]">{t.title}</h3>
-                    {t.description ? (
-                      <p className="mt-2 text-sm text-[#486581]">{t.description}</p>
-                    ) : null}
-                  </div>
-                  <div className="mt-5 flex gap-2 border-t border-slate-100 pt-4">
-                    <Link
-                      href={`/mock-tests/exam/${t.slug}`}
-                      className="flex-1 rounded-full bg-[#0D7A5F] px-4 py-2 text-center text-xs font-semibold text-white hover:bg-[#095C47]"
-                    >
-                      Start Test →
-                    </Link>
-                    <Link
-                      href={`/mock-tests/exam/${t.slug}/leaderboard`}
-                      className="rounded-full border border-slate-300 px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
-                    >
-                      Ranks
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
           </div>
         </section>
       ) : null}
@@ -303,51 +281,28 @@ export default async function MockTestsPage() {
       </section>
 
       {mtTests.length > 0 ? (
-        <section className="bg-white py-6">
+        <section className="bg-[#F8FAFC] py-8 md:py-10">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <SectionHeading
-              title="Published Mock Tests"
+            <MtTestCatalog
+              items={mtTests.map(
+                (t): MtCatalogItem => ({
+                  id: t.id,
+                  slug: t.slug,
+                  title: t.title,
+                  category: t.category || 'Nursing Officer',
+                  description: t.description || undefined,
+                  duration_min: t.duration_min,
+                  question_count: t.question_count,
+                  max_marks: Number((t.question_count * t.marks_correct).toFixed(2)),
+                  price_paise: t.price_paise,
+                  status: 'published',
+                  owned: false,
+                })
+              )}
+              heading="Recommended Live Tests &"
+              highlightWord="Mock"
               subtitle="Sign in with Google to take timed mock tests, auto-save progress, and view official rankings."
             />
-            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {mtTests.map((t) => (
-                <article
-                  key={t.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#EDF7F4] px-3 py-1 text-xs font-semibold text-[#095C47]">
-                        {t.price_paise === 0
-                          ? '₹0 INR (Free)'
-                          : `₹${(t.price_paise / 100).toFixed(0)} INR`}
-                      </span>
-                      <span className="text-xs font-medium text-[#627D98]">
-                        {t.question_count} Qs · {t.duration_min} min
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-lg font-bold text-[#0B1F3A]">{t.title}</h3>
-                    {t.description ? (
-                      <p className="mt-2 text-sm text-[#486581]">{t.description}</p>
-                    ) : null}
-                  </div>
-                  <div className="mt-5 flex gap-2 border-t border-slate-100 pt-4">
-                    <Link
-                      href={`/mock-tests/exam/${t.slug}`}
-                      className="flex-1 rounded-full bg-[#0D7A5F] px-4 py-2 text-center text-xs font-semibold text-white hover:bg-[#095C47]"
-                    >
-                      Start Test →
-                    </Link>
-                    <Link
-                      href={`/mock-tests/exam/${t.slug}/leaderboard`}
-                      className="rounded-full border border-slate-300 px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
-                    >
-                      Ranks
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
           </div>
         </section>
       ) : null}
