@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -490,8 +491,14 @@ export function MtStudentDashboard({
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-slate-200 lg:bg-white lg:p-5">
         <div>
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B1F3A] text-xs font-extrabold text-[#E7D4A5]">
-              LX
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+              <Image
+                src="/logo.png"
+                alt="MED MINDSET WITH LX"
+                width={36}
+                height={36}
+                className="h-full w-full object-contain"
+              />
             </div>
             <div>
               <p className="text-xs font-extrabold tracking-wide text-[#0B1F3A]">

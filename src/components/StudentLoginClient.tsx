@@ -63,10 +63,10 @@ export function StudentLoginClient({
             </p>
           </div>
 
-          {/* Bilingual Hindi + English Notice */}
+          {/* Bilingual Hindi (Devanagari) + English Notice */}
           <div className="rounded-2xl border border-[#BFE3D8] bg-[#EDF7F4] px-4 py-3.5 text-center">
             <p className="text-sm font-bold text-[#095C47]">
-              Test join krne ke lie Continue with Google pr click krke login kre.
+              टेस्ट जॉइन करने के लिए &ldquo;Continue with Google&rdquo; पर क्लिक करके लॉगिन करें।
             </p>
             <p className="mt-1 text-xs font-medium text-[#243B53]">
               Click &ldquo;Continue with Google&rdquo; to sign in and open your Mock Tests, Study
@@ -121,34 +121,43 @@ export function StudentLoginClient({
         </div>
       </div>
 
-      {/* Mock Test Instructions Card */}
+      {/* Mock Test Instructions Card (Hindi Devanagari + English) */}
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-2xs">
         <h3 className="text-sm font-bold text-[#0B1F3A]">
-          Mock Test Instructions / परीक्षा निर्देश
+          मॉक टेस्ट निर्देश / Mock Test Instructions
         </h3>
-        <ul className="mt-3 space-y-2 text-xs leading-relaxed text-[#486581]">
+        <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#486581]">
           <li>
-            • <strong>One-Click Access:</strong> New accounts are created automatically on your
-            first Google Sign-In — no separate registration form needed.
+            • <strong>वन-क्लिक लॉगिन:</strong> पहली बार Google से साइन-इन करते ही आपका छात्र खाता
+            अपने आप बन जाएगा — अलग से रजिस्ट्रेशन की आवश्यकता नहीं है।
           </li>
           <li>
-            • <strong>Unlock &amp; Attempt:</strong> After login, open <strong>MY MOCK TESTS</strong>{' '}
-            in your Student Dashboard to start free tests or unlock paid papers via Cashfree UPI /
-            Cards.
+            • <strong>टेस्ट अनलॉक और शुरुआत:</strong> लॉगिन के बाद अपने Student Dashboard में{' '}
+            <strong>MY MOCK TESTS</strong> खोलें। यहाँ से आप फ्री टेस्ट शुरू कर सकते हैं या
+            Cashfree UPI / कार्ड से पेड टेस्ट अनलॉक कर सकते हैं।
           </li>
           <li>
-            • <strong>Auto-Save &amp; Recovery:</strong> Your answers are saved locally and synced
-            periodically. If your browser refreshes, reopen on the same browser &amp; device to
-            resume with your remaining time.
+            • <strong>ऑटो-सेव और रिकवरी:</strong> आपके उत्तर ब्राउज़र में सुरक्षित रहते हैं और
+            समय-समय पर सर्वर से सिंक होते हैं। यदि पेज रिफ्रेश हो जाए, तो उसी ब्राउज़र और डिवाइस पर
+            दोबारा खोलकर बचे हुए समय के साथ टेस्ट जारी रखें।
           </li>
           <li>
-            • <strong>Official Ranking Rule:</strong> You get unlimited practice re-attempts after
-            unlocking, and your <strong>first submitted attempt</strong> counts for the official rank
-            list.
+            • <strong>टाइमर नियम:</strong> टेस्ट शुरू होने के बाद सर्वर टाइमर चलता रहता है। समय
+            समाप्त होने पर टेस्ट अपने आप सबमिट हो जाएगा।
           </li>
           <li>
-            • <strong>Strict Anti-Cheat:</strong> Avoid switching tabs or taking screenshots during an
-            active exam — your Student ID is watermarked on the test screen.
+            • <strong>ऑफिशियल रैंकिंग नियम:</strong> एक बार अनलॉक करने के बाद आप अनलिमिटेड
+            प्रैक्टिस री-अटेम्प्ट दे सकते हैं, लेकिन आपकी <strong>पहली सबमिट की गई परीक्षा</strong>{' '}
+            ही ऑफिशियल मेरिट लिस्ट / रैंक के लिए मान्य होगी।
+          </li>
+          <li>
+            • <strong>एंटी-चीट और सुरक्षा:</strong> परीक्षा के दौरान टैब बदलने, विंडो छोड़ने या
+            स्क्रीनशॉट लेने का प्रयास न करें — टेस्ट स्क्रीन पर आपकी Student ID वॉटरमार्क के रूप में
+            अंकित रहती है।
+          </li>
+          <li>
+            • <strong>पेमेंट सहायता:</strong> यदि पेमेंट पूरा होने के बाद भी टेस्ट अनलॉक न दिखे, तो
+            कुछ सेकंड प्रतीक्षा करें और <strong>Check Access</strong> या डैशबोर्ड रिफ्रेश करें।
           </li>
         </ul>
       </div>

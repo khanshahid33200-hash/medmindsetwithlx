@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { StudentLoginClient } from '@/components/StudentLoginClient';
 import { getWebsiteSettings } from '@/lib/data';
@@ -38,8 +39,15 @@ export default async function StandaloneStudentLoginPage({
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#F4F8FB] px-4 py-12">
       <div className="mb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0B1F3A] text-sm font-extrabold text-[#E7D4A5] shadow-sm">
-          LX
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+          <Image
+            src="/logo.png"
+            alt={settings.site_name}
+            width={56}
+            height={56}
+            priority
+            className="h-full w-full object-contain"
+          />
         </div>
         <h1 className="mt-3 text-xl font-extrabold tracking-tight text-[#0B1F3A]">
           {settings.site_name}
