@@ -14,7 +14,7 @@ export async function GET(
     const { data: test, error } = await db
       .from('mt_tests')
       .select(
-        'id, slug, title, category, subject, description, instructions, duration_min, marks_correct, marks_negative, price_paise, status, starts_at, ends_at, answers_release, practice_after_close, light_deterrents'
+        'id, slug, title, category, subject, description, instructions, duration_min, marks_correct, marks_negative, price_paise, payment_url, status, starts_at, ends_at, answers_release, practice_after_close, light_deterrents'
       )
       .eq(isUuid ? 'id' : 'slug', id)
       .maybeSingle();

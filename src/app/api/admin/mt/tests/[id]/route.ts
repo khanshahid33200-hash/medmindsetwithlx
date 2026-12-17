@@ -22,6 +22,7 @@ const updateTestSchema = z
     marks_correct: z.number().positive().max(100).optional(),
     marks_negative: z.number().min(0).max(100).optional(),
     price_paise: z.number().int().min(0).max(1000000).optional(),
+    payment_url: z.string().trim().max(500).nullable().optional(),
     starts_at: z.string().datetime().nullable().optional(),
     ends_at: z.string().datetime().nullable().optional(),
     answers_release: z.enum(['after_submit', 'after_window']).optional(),
@@ -46,7 +47,7 @@ export async function GET(
     const { data: test, error } = await db
       .from('mt_tests')
       .select(
-        'id, slug, title, category, subject, description, instructions, duration_min, marks_correct, marks_negative, price_paise, status, starts_at, ends_at, answers_release, practice_after_close, light_deterrents, shuffle_questions, shuffle_options, key_version, created_at, updated_at'
+        'id, slug, title, category, subject, description, instructions, duration_min, marks_correct, marks_negative, price_paise, payment_url, status, starts_at, ends_at, answers_release, practice_after_close, light_deterrents, shuffle_questions, shuffle_options, key_version, created_at, updated_at'
       )
       .eq('id', id)
       .maybeSingle();

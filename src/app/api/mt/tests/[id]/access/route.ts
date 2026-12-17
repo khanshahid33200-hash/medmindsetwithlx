@@ -46,8 +46,50 @@ export async function GET(
           .eq('test_id', testId),
       ]);
 
-    const owned =
+    let owned =
       test.price_paise === 0 || (Boolean(accessRow) && accessRow?.revoked_at === null);
+
+    // If paid test isn't in mt_access yet, check verified Cashfree Form payments by student email/phone
+    if (!owned && test.price_paise > 0) {
+      const { data: profile } = await db
+        .from('mt_student_profiles')
+        .select('phone')
+        .eq('student_id', student.studentId)
+        .maybeSingle();
+
+      const emailLower = student.email.trim().toLowerCase();
+      const phone = (profile?.phone as string | null) ?? null;
+
+      let paidQuery = db
+        .from('mt_verified_payments')
+        .select('id')
+        .eq('status', 'paid')
+        .gte('amount_paise', test.price_paise)
+        .limit(1);
+
+      if (emailLower && phone) {
+        paidQuery = paidQuery.or(`customer_email.ilike.${emailLower},customer_phone.eq.${phone}`);
+      } else if (emailLower) {
+        paidQuery = paidQuery.ilike('customer_email', emailLower);
+      } else if (phone) {
+        paidQuery = paidQuery.eq('customer_phone', phone);
+      }
+
+      const { data: matchedPayment } = await paidQuery.maybeSingle();
+      if (matchedPayment) {
+        await db
+          .from('mt_access')
+          .upsert(
+            {
+              student_id: student.studentId,
+              test_id: testId,
+              granted_at: new Date().toISOString(),
+            },
+            { onConflict: 'student_id,test_id', ignoreDuplicates: true }
+          );
+        owned = true;
+      }
+    }
 
     return NextResponse.json({
       owned,

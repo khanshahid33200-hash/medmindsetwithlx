@@ -16,6 +16,7 @@ interface MtTestInfo {
   marks_correct: number;
   marks_negative: number;
   price_paise: number;
+  payment_url?: string | null;
   status: 'draft' | 'published' | 'closed';
   starts_at: string | null;
   ends_at: string | null;
@@ -88,6 +89,8 @@ export function MtExamEngine({ slug }: { slug: string }) {
   const [agreed, setAgreed] = useState(false);
   const [starting, setStarting] = useState(false);
   const [deviceMismatch, setDeviceMismatch] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  const [paymentStatusMsg, setPaymentStatusMsg] = useState<string | null>(null);
 
   // Active exam state
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -404,7 +407,38 @@ export function MtExamEngine({ slug }: { slug: string }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [attemptId, currentIndex, paper, writeLocalBackup]);
 
-  async function startOrResume(takeover = false) {
+  const recheckPaymentAccess = useCallback(async () => {
+    if (!test) return;
+    setCheckingPayment(true);
+    setPaymentStatusMsg(null);
+    try {
+      const accRes = await fetch(`/api/mt/tests/${test.id}/access`);
+      if (accRes.ok) {
+        const accJson = (await accRes.json()) as MtAccessInfo;
+        setAccess(accJson);
+        if (accJson.owned) {
+          setPaymentStatusMsg('Payment verified! You can now start your mock test.');
+        } else {
+          setPaymentStatusMsg(
+            'Payment not confirmed yet. If you just paid, wait a few seconds and click Check Access again.'
+          );
+        }
+      }
+    } finally {
+      setCheckingPayment(false);
+    }
+  }, [test]);
+
+  useEffect(() => {
+    if (!test || !access || access.owned || test.price_paise <= 0) return;
+    const onFocus = () => {
+      void recheckPaymentAccess();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [access, recheckPaymentAccess, test]);
+
+  const startOrResume = async (takeover = false) => {
     if (!test) return;
     setStarting(true);
     setLoadError(null);
@@ -922,9 +956,42 @@ export function MtExamEngine({ slug }: { slug: string }) {
       ) : null}
 
       {isPaidLocked ? (
-        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Paid test checkout (₹{(test.price_paise / 100).toFixed(0)} via Cashfree UPI) will be
-          enabled in Phase 4. Free pilot tests (₹0) can be started right now.
+        <div className="mt-6 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-5">
+          <div>
+            <p className="text-sm font-bold text-[#0B1F3A]">
+              Unlock {test.title} — ₹{(test.price_paise / 100).toFixed(0)}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#486581]">
+              Pay securely via Cashfree UPI / Cards / NetBanking. Please enter your{' '}
+              <strong>Google Sign-In email</strong> (or registered mobile number) on the Cashfree
+              form so your test unlocks automatically after payment.
+            </p>
+          </div>
+
+          {paymentStatusMsg ? (
+            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-[#0B1F3A]">
+              {paymentStatusMsg}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={test.payment_url || 'https://payments.cashfree.com/forms?code=MEDMINDSETWITHLX'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center justify-center rounded-full bg-[#0D7A5F] px-6 text-sm font-semibold text-white hover:bg-[#095C47]"
+            >
+              Pay ₹{(test.price_paise / 100).toFixed(0)} via Cashfree →
+            </a>
+            <button
+              type="button"
+              disabled={checkingPayment}
+              onClick={() => void recheckPaymentAccess()}
+              className="min-h-[44px] rounded-full border border-slate-300 bg-white px-5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-60"
+            >
+              {checkingPayment ? 'Checking...' : "I've Paid — Verify & Start"}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="mt-6 space-y-4">

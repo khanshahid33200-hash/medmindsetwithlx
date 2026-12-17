@@ -28,6 +28,7 @@ interface MtTestDetail extends MtTestSummary {
   shuffle_questions: boolean;
   shuffle_options: boolean;
   key_version: number;
+  payment_url: string | null;
 }
 
 interface MtAdminQuestion {
@@ -99,6 +100,10 @@ export function MtAdminManager() {
   const [csvText, setCsvText] = useState('');
   const [dryRun, setDryRun] = useState<CsvDryRunState | null>(null);
   const [importing, setImporting] = useState(false);
+
+  // Manual student access grant/revoke
+  const [accessEmail, setAccessEmail] = useState('');
+  const [grantingAccess, setGrantingAccess] = useState(false);
 
   const loadTests = useCallback(async () => {
     try {
@@ -190,6 +195,7 @@ export function MtAdminManager() {
         marks_correct: Number(detail.marks_correct),
         marks_negative: Number(detail.marks_negative),
         price_paise: Number(detail.price_paise),
+        payment_url: detail.payment_url || null,
         answers_release: detail.answers_release,
         practice_after_close: detail.practice_after_close,
         light_deterrents: detail.light_deterrents,
@@ -355,6 +361,32 @@ export function MtAdminManager() {
       }
     } finally {
       setImporting(false);
+    }
+  }
+
+  async function handleAccessAction(action: 'grant' | 'revoke') {
+    if (!detail || !accessEmail.trim()) return;
+    setGrantingAccess(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/mt/access', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          test_id: detail.id,
+          email: accessEmail.trim(),
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; error?: { message: string } };
+      if (!res.ok) {
+        setFeedback({ ok: false, text: json.error?.message || 'Action failed.' });
+      } else {
+        setFeedback({ ok: true, text: json.message || 'Updated student access.' });
+        setAccessEmail('');
+      }
+    } finally {
+      setGrantingAccess(false);
     }
   }
 
@@ -646,12 +678,53 @@ export function MtAdminManager() {
                 </select>
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
+                <label className="block text-xs font-semibold text-[#243B53]">Cashfree Payment Form URL</label>
+                <input
+                  type="url"
+                  value={detail.payment_url || ''}
+                  onChange={(e) => setDetail({ ...detail, payment_url: e.target.value })}
+                  placeholder="https://payments.cashfree.com/forms?code=MEDMINDSETWITHLX"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
                 <button
                   type="submit"
                   className="rounded-full bg-[#0D7A5F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#095C47]"
                 >
                   Save Settings
                 </button>
+              </div>
+              <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2 lg:col-span-3">
+                <p className="text-xs font-bold text-[#0B1F3A]">Manual Student Access Unlock / Revoke</p>
+                <p className="mt-0.5 text-xs text-[#627D98]">
+                  Grant or revoke access for a student by their Google Sign-In email.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <input
+                    type="email"
+                    value={accessEmail}
+                    onChange={(e) => setAccessEmail(e.target.value)}
+                    placeholder="student@gmail.com"
+                    className="min-w-[220px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={grantingAccess || !accessEmail.trim()}
+                    onClick={() => void handleAccessAction('grant')}
+                    className="rounded-xl bg-[#0D7A5F] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    Grant Access
+                  </button>
+                  <button
+                    type="button"
+                    disabled={grantingAccess || !accessEmail.trim()}
+                    onClick={() => void handleAccessAction('revoke')}
+                    className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50"
+                  >
+                    Revoke
+                  </button>
+                </div>
               </div>
             </form>
           ) : null}
