@@ -38,7 +38,7 @@ begin
     120,
     1.00,
     0.25,
-    0,
+    1000,
     'published',
     'after_submit',
     true,
@@ -48,7 +48,7 @@ begin
   )
   on conflict (slug) do update set
     status = 'published',
-    price_paise = 0
+    price_paise = 1000
   returning id into v_test_id;
 
   select id into v_qid from public.mt_questions where test_id = v_test_id and position = 1;

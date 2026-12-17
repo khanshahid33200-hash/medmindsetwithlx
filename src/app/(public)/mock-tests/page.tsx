@@ -100,6 +100,9 @@ export default async function MockTestsPage() {
                     +{primaryTest.plus_marks} / -{primaryTest.minus_marks} Marking
                   </span>
                   <span className="rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200">
+                    ₹10 INR
+                  </span>
+                  <span className="rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200">
                     Auto-Save & Answer Key
                   </span>
                 </div>
@@ -251,8 +254,8 @@ export default async function MockTestsPage() {
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-semibold text-[#095C47]">GIMS Pilot Mock Test – 1</p>
-                <p className="mt-1 text-lg font-extrabold text-[#0B1F3A]">₹0 INR (Free) / ₹10 INR</p>
+                <p className="text-xs font-semibold text-[#095C47]">GIMS Mock Test – 1</p>
+                <p className="mt-1 text-lg font-extrabold text-[#0B1F3A]">₹10 INR</p>
                 <p className="mt-1 text-xs text-[#627D98]">
                   100 MCQs · 120 minutes · Nursing &amp; General practice paper.
                 </p>
