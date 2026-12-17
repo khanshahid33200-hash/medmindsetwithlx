@@ -34,6 +34,7 @@ interface MtAccessInfo {
   expires_at: string | null;
   server_time: string;
   attempts_count: number;
+  student_label?: string;
 }
 
 interface PaperQuestion {
@@ -111,6 +112,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [timeUpNotice, setTimeUpNotice] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [privacyShield, setPrivacyShield] = useState(false);
 
   // Refs for sync engine
   const dirtyIdsRef = useRef<Set<string>>(new Set());
@@ -329,7 +331,30 @@ export function MtExamEngine({ slug }: { slug: string }) {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         tabHiddenCountRef.current += 1;
+        if (test?.light_deterrents) setPrivacyShield(true);
         void syncDirty(true);
+      }
+    };
+
+    const onBlur = () => {
+      if (test?.light_deterrents) setPrivacyShield(true);
+    };
+
+    const onCopyCut = (e: ClipboardEvent) => {
+      if (test?.light_deterrents) e.preventDefault();
+    };
+
+    const onDeterrentKeys = (e: KeyboardEvent) => {
+      if (!test?.light_deterrents) return;
+      const k = e.key.toLowerCase();
+      if (e.key === 'PrintScreen') {
+        setPrivacyShield(true);
+        try {
+          void navigator.clipboard?.writeText('');
+        } catch {}
+      }
+      if ((e.ctrlKey || e.metaKey) && ['c', 'p', 's', 'u'].includes(k)) {
+        e.preventDefault();
       }
     };
 
@@ -343,6 +368,11 @@ export function MtExamEngine({ slug }: { slug: string }) {
     };
 
     document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('copy', onCopyCut);
+    document.addEventListener('cut', onCopyCut);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('keydown', onDeterrentKeys);
+    window.addEventListener('keyup', onDeterrentKeys);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onBeforeUnload);
 
@@ -350,10 +380,15 @@ export function MtExamEngine({ slug }: { slug: string }) {
       clearInterval(timerId);
       clearInterval(syncIntervalId);
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('copy', onCopyCut);
+      document.removeEventListener('cut', onCopyCut);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('keydown', onDeterrentKeys);
+      window.removeEventListener('keyup', onDeterrentKeys);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [attemptId, expiresAtMs, handleSubmit, serverOffsetMs, syncDirty]);
+  }, [attemptId, expiresAtMs, handleSubmit, serverOffsetMs, syncDirty, test?.light_deterrents]);
 
   // Preload next question image (Section 14)
   useEffect(() => {
@@ -683,7 +718,23 @@ export function MtExamEngine({ slug }: { slug: string }) {
     );
 
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-md">
+      <div className="mt-exam-protected relative overflow-hidden rounded-xl border border-slate-300 bg-white shadow-md">
+        {privacyShield && test.light_deterrents ? (
+          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+            <p className="text-lg font-bold">Exam Screen Protected</p>
+            <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-300">
+              Question content is hidden while the window is unfocused or capture keys are pressed.
+              Your server timer continues running.
+            </p>
+            <button
+              type="button"
+              onClick={() => setPrivacyShield(false)}
+              className="mt-5 min-h-[44px] rounded-full bg-[#15803D] px-6 text-sm font-semibold text-white hover:bg-[#166534]"
+            >
+              Resume Exam View
+            </button>
+          </div>
+        ) : null}
         <div className="sr-only" aria-live="polite">
           {announcement}
         </div>
@@ -721,7 +772,24 @@ export function MtExamEngine({ slug }: { slug: string }) {
               </div>
 
               {/* Question Body */}
-              <div className="p-4 sm:p-8">
+              <div
+                className={`relative p-4 sm:p-8 ${test.light_deterrents ? 'select-none' : ''}`}
+                onContextMenu={test.light_deterrents ? (e) => e.preventDefault() : undefined}
+              >
+                {test.light_deterrents ? (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.045] select-none"
+                  >
+                    <div className="grid -rotate-12 grid-cols-3 gap-12 pt-8 text-xs font-bold tracking-wider text-slate-900">
+                      {Array.from({ length: 12 }).map((_, wIdx) => (
+                        <span key={wIdx} className="truncate">
+                          {access?.student_label || 'MED MINDSET WITH LX'}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                   <h2 className="text-base font-bold text-[#1F2937] sm:text-lg">
                     {subjectLabel} - Question {currentIndex + 1}

@@ -113,6 +113,13 @@ export async function GET(
       }
     }
 
+    const [localPart, domainPart] = (student.email || '').split('@');
+    const maskedEmail =
+      localPart && domainPart
+        ? `${localPart.slice(0, 3)}***@${domainPart}`
+        : 'Student';
+    const studentLabel = `${maskedEmail} · LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+
     return NextResponse.json({
       owned,
       price_paise: test.price_paise,
@@ -121,6 +128,7 @@ export async function GET(
       expires_at: activeAttempt?.expires_at ?? null,
       server_time: new Date().toISOString(),
       attempts_count: attemptsCount ?? 0,
+      student_label: studentLabel,
     });
   } catch (err) {
     return handleMtRouteError(err);
