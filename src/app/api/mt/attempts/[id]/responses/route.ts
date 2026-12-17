@@ -30,7 +30,9 @@ export async function PATCH(
 ) {
   try {
     const student = await requireStudent();
-    await checkMtRateLimit(`sync:${student.studentId}`, 60, MT_RATE_LIMITS.attemptSync);
+    await checkMtRateLimit(`sync:${student.studentId}`, 60, MT_RATE_LIMITS.attemptSync, {
+      skipDb: true,
+    });
 
     const rawText = await request.text();
     if (Buffer.byteLength(rawText, 'utf8') > MAX_BODY_BYTES) {

@@ -1,10 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
+import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 
 export async function GET(request: NextRequest) {
   try {
     const student = await requireStudent();
+    await checkMtRateLimit(`st_attempts:${student.studentId}`, 60, MT_RATE_LIMITS.publicList, {
+      skipDb: true,
+    });
     const url = new URL(request.url);
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
     const pageSize = 20;

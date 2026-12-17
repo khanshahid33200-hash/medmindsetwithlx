@@ -9,7 +9,9 @@ export async function GET(
 ) {
   try {
     const student = await requireStudent();
-    await checkMtRateLimit(`paper:${student.studentId}`, 60, MT_RATE_LIMITS.attemptPaper);
+    await checkMtRateLimit(`paper:${student.studentId}`, 60, MT_RATE_LIMITS.attemptPaper, {
+      skipDb: true,
+    });
 
     const { id: attemptId } = await context.params;
     const db = getMtServiceDb();

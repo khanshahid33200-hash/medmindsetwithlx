@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
 import { grantStudentTestAccess, verifyAndSyncCashfreeOrder } from '@/lib/mt/payments';
+import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 
 export async function GET(
   _request: NextRequest,
@@ -9,6 +10,9 @@ export async function GET(
 ) {
   try {
     const student = await requireStudent();
+    await checkMtRateLimit(`access:${student.studentId}`, 60, MT_RATE_LIMITS.publicList, {
+      skipDb: true,
+    });
     const { id: testId } = await context.params;
     const db = getMtServiceDb();
 
@@ -22,8 +26,10 @@ export async function GET(
       throw new MtApiError('NOT_FOUND', 'Mock test not found.', 404);
     }
 
-    // Lazy finalize expired attempts for this test
-    await db.rpc('mt_finalize_expired', { p_test_id: testId });
+    // Lazy finalize expired attempts only while test is still published
+    if (test.status === 'published') {
+      await db.rpc('mt_finalize_expired', { p_test_id: testId });
+    }
 
     const [{ data: accessRow }, { data: activeAttempt }, { count: attemptsCount }] =
       await Promise.all([
@@ -50,14 +56,16 @@ export async function GET(
     let owned =
       test.price_paise === 0 || (Boolean(accessRow) && accessRow?.revoked_at === null);
 
-    // 1. If student has a pending Cashfree PG order for this specific test, verify it with Cashfree now
+    // 1. If student has a recent pending Cashfree PG order (last 45m) for this test, verify it now
     if (!owned && test.price_paise > 0) {
+      const recentCutoff = new Date(Date.now() - 45 * 60 * 1000).toISOString();
       const { data: pendingOrders } = await db
         .from('mt_orders')
         .select('id, student_id, test_id, amount_paise, status')
         .eq('student_id', student.studentId)
         .eq('test_id', testId)
         .in('status', ['pending', 'paid'])
+        .gte('created_at', recentCutoff)
         .order('created_at', { ascending: false })
         .limit(3);
 

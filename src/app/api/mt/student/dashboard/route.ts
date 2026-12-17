@@ -2,11 +2,15 @@ import { NextResponse } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { handleMtRouteError } from '@/lib/mt/errors';
 import { verifyAndSyncCashfreeOrder } from '@/lib/mt/payments';
+import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 import { computeCompetitionRanks } from '@/lib/mt/scoring';
 
 export async function GET() {
   try {
     const student = await requireStudent();
+    await checkMtRateLimit(`dashboard:${student.studentId}`, 60, MT_RATE_LIMITS.publicList, {
+      skipDb: true,
+    });
     const db = getMtServiceDb();
     const fallbackCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
@@ -132,8 +136,15 @@ export async function GET() {
       }
     }
 
-    // Auto-verify any recent pending Cashfree orders before returning dashboard lists
-    const pendingOrders = (orders ?? []).filter((o) => o.status === 'pending').slice(0, 2);
+    // Auto-verify only recent pending Cashfree orders (within 45 mins) before returning dashboard lists
+    const recentCutoffMs = Date.now() - 45 * 60 * 1000;
+    const pendingOrders = (orders ?? [])
+      .filter((o) => {
+        if (o.status !== 'pending') return false;
+        const ts = new Date(String(o.created_at || '')).getTime();
+        return Number.isFinite(ts) && ts >= recentCutoffMs;
+      })
+      .slice(0, 2);
     let refreshedAccessRows = accessRows;
     if (pendingOrders.length > 0) {
       let anyUnlocked = false;

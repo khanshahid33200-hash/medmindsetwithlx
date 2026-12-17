@@ -3,6 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  deleteExamCheckpointIdb,
+  loadExamCheckpointIdb,
+  saveExamCheckpointIdb,
+} from '@/lib/mt/exam-idb';
 
 interface MtTestInfo {
   id: string;
@@ -123,8 +128,10 @@ export function MtExamEngine({ slug }: { slug: string }) {
   const tabHiddenCountRef = useRef(0);
   const retryDelayRef = useRef(5000);
   const autoSubmittedRef = useRef(false);
+  const autoResumedRef = useRef(false);
   const attemptIdRef = useRef<string | null>(null);
   const syncDirtyRef = useRef<((keepalive?: boolean) => Promise<void>) | null>(null);
+  const startOrResumeRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     responsesRef.current = responses;
@@ -183,6 +190,14 @@ export function MtExamEngine({ slug }: { slug: string }) {
   }, [slug]);
 
   const writeLocalBackup = useCallback((aid: string, resp: ResponsesMap, idx: number) => {
+    const deviceId = getOrCreateDeviceId();
+    void saveExamCheckpointIdb({
+      attempt_id: aid,
+      device_id: deviceId,
+      responses: resp,
+      current_index: idx,
+      savedAt: Date.now(),
+    });
     try {
       localStorage.setItem(
         `mt_backup_${aid}`,
@@ -280,6 +295,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
           }),
         });
         if (res.ok) {
+          void deleteExamCheckpointIdb(aid);
           try {
             localStorage.removeItem(`mt_backup_${aid}`);
           } catch {}
@@ -323,10 +339,10 @@ export function MtExamEngine({ slug }: { slug: string }) {
     }, 1000);
 
     const syncIntervalId = setInterval(() => {
-      if (dirtyIdsRef.current.size > 0 && Date.now() - lastSyncMsRef.current >= 20000) {
+      if (dirtyIdsRef.current.size > 0 && Date.now() - lastSyncMsRef.current >= 30000) {
         void syncDirty(false);
       }
-    }, 5000);
+    }, 10000);
 
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -527,19 +543,41 @@ export function MtExamEngine({ slug }: { slug: string }) {
         return;
       }
 
-      // Merge server checkpoint with local backup by larger `t`
+      // Merge server checkpoint with IndexedDB (primary) / localStorage (fallback) by larger `t`
       const mergedResponses: ResponsesMap = { ...(startJson.responses ?? {}) };
+      let restoredIndex = startJson.current_index ?? 0;
+      const currentDeviceId = getOrCreateDeviceId();
       try {
-        const rawBackup = localStorage.getItem(`mt_backup_${startJson.attempt_id}`);
-        if (rawBackup) {
-          const parsed = JSON.parse(rawBackup) as { responses?: ResponsesMap };
-          if (parsed.responses) {
-            for (const [qid, localEntry] of Object.entries(parsed.responses)) {
-              const srv = mergedResponses[qid];
-              if (!srv || (localEntry?.t ?? 0) > (srv.t ?? 0)) {
-                mergedResponses[qid] = localEntry;
-                dirtyIdsRef.current.add(qid);
+        const idbCheckpoint = await loadExamCheckpointIdb(startJson.attempt_id);
+        if (idbCheckpoint && idbCheckpoint.device_id === currentDeviceId) {
+          for (const [qid, localEntry] of Object.entries(idbCheckpoint.responses ?? {})) {
+            const srv = mergedResponses[qid];
+            if (!srv || (localEntry?.t ?? 0) > (srv.t ?? 0)) {
+              mergedResponses[qid] = localEntry;
+              dirtyIdsRef.current.add(qid);
+            }
+          }
+          if (typeof idbCheckpoint.current_index === 'number') {
+            restoredIndex = idbCheckpoint.current_index;
+          }
+        } else {
+          const rawBackup = localStorage.getItem(`mt_backup_${startJson.attempt_id}`);
+          if (rawBackup) {
+            const parsed = JSON.parse(rawBackup) as {
+              responses?: ResponsesMap;
+              current_index?: number;
+            };
+            if (parsed.responses) {
+              for (const [qid, localEntry] of Object.entries(parsed.responses)) {
+                const srv = mergedResponses[qid];
+                if (!srv || (localEntry?.t ?? 0) > (srv.t ?? 0)) {
+                  mergedResponses[qid] = localEntry;
+                  dirtyIdsRef.current.add(qid);
+                }
               }
+            }
+            if (typeof parsed.current_index === 'number') {
+              restoredIndex = parsed.current_index;
             }
           }
         }
@@ -555,7 +593,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
       setPaper(paperJson.questions);
       setResponses(mergedResponses);
       setCurrentIndex(
-        Math.min(paperJson.questions.length - 1, Math.max(0, startJson.current_index ?? 0))
+        Math.min(paperJson.questions.length - 1, Math.max(0, restoredIndex))
       );
       setAttemptId(startJson.attempt_id);
       lastSyncMsRef.current = Date.now();
@@ -565,6 +603,24 @@ export function MtExamEngine({ slug }: { slug: string }) {
       setStarting(false);
     }
   }
+
+  useEffect(() => {
+    startOrResumeRef.current = startOrResume;
+  });
+
+  useEffect(() => {
+    if (
+      access?.owned &&
+      access.active_attempt_id &&
+      !attemptId &&
+      !starting &&
+      !loadError &&
+      !autoResumedRef.current
+    ) {
+      autoResumedRef.current = true;
+      void startOrResumeRef.current?.();
+    }
+  }, [access, attemptId, starting, loadError]);
 
   const updateAnswer = useCallback(
     (qid: string, opt: 'a' | 'b' | 'c' | 'd' | null, toggleReview = false) => {

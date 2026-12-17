@@ -6,7 +6,7 @@ import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 export async function GET(request: NextRequest) {
   try {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-    await checkMtRateLimit(`pub_tests:${ip}`, 60, MT_RATE_LIMITS.publicList);
+    await checkMtRateLimit(`pub_tests:${ip}`, 60, MT_RATE_LIMITS.publicList, { skipDb: true });
 
     const url = new URL(request.url);
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);

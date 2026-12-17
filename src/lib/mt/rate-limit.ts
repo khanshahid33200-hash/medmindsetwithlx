@@ -22,11 +22,62 @@ export const MT_RATE_LIMITS = {
   leaderboard: envInt('RATE_LIMIT_LEADERBOARD_PER_MIN', 30),
 } as const;
 
+interface MemBucket {
+  count: number;
+  resetAt: number;
+}
+
+const memBuckets = new Map<string, MemBucket>();
+let lastPruneAt = 0;
+
+function checkMemoryRateLimit(key: string, windowSeconds: number, maxHits: number): void {
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
+
+  if (now - lastPruneAt > 60_000 && memBuckets.size > 500) {
+    lastPruneAt = now;
+    for (const [k, v] of memBuckets.entries()) {
+      if (v.resetAt <= now) memBuckets.delete(k);
+    }
+  }
+
+  const existing = memBuckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    memBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return;
+  }
+
+  existing.count += 1;
+  if (existing.count > maxHits) {
+    const retryAfter = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+    throw new MtApiError(
+      'RATE_LIMITED',
+      'Too many requests. Please wait a moment and try again.',
+      429,
+      { 'Retry-After': String(retryAfter) }
+    );
+  }
+}
+
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for') || '';
+  const realIp = request.headers.get('x-real-ip') || '';
+  return forwarded.split(',')[0]?.trim() || realIp || 'unknown';
+}
+
 export async function checkMtRateLimit(
   key: string,
   windowSeconds: number,
-  maxHits: number
+  maxHits: number,
+  options?: { skipDb?: boolean }
 ): Promise<void> {
+  // Always check in-memory first to block bursts with zero database traffic
+  checkMemoryRateLimit(key, windowSeconds, maxHits);
+
+  if (options?.skipDb) {
+    return;
+  }
+
   const db = getMtServiceDb();
   const { data, error } = await db.rpc('mt_rate_limit_hit', {
     p_key: key,

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
+import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 
 const updateProfileSchema = z
   .object({
@@ -38,6 +39,9 @@ const updateProfileSchema = z
 export async function GET() {
   try {
     const student = await requireStudent();
+    await checkMtRateLimit(`profile_get:${student.studentId}`, 60, MT_RATE_LIMITS.publicList, {
+      skipDb: true,
+    });
     const db = getMtServiceDb();
     const fallbackCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
@@ -88,6 +92,9 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   try {
     const student = await requireStudent();
+    await checkMtRateLimit(`profile_patch:${student.studentId}`, 60, MT_RATE_LIMITS.paymentsStatus, {
+      skipDb: true,
+    });
     const body = updateProfileSchema.parse(await request.json());
     const db = getMtServiceDb();
     const studentCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;

@@ -18,7 +18,9 @@ export async function GET(
 ) {
   try {
     const student = await requireStudent();
-    await checkMtRateLimit(`lb:${student.studentId}`, 60, MT_RATE_LIMITS.leaderboard);
+    await checkMtRateLimit(`lb:${student.studentId}`, 60, MT_RATE_LIMITS.leaderboard, {
+      skipDb: true,
+    });
 
     const { id: testId } = await context.params;
     const url = new URL(request.url);
@@ -36,7 +38,9 @@ export async function GET(
       throw new MtApiError('NOT_FOUND', 'Mock test not found.', 404);
     }
 
-    await db.rpc('mt_finalize_expired', { p_test_id: testId });
+    if (test.status === 'published') {
+      await db.rpc('mt_finalize_expired', { p_test_id: testId });
+    }
 
     const { data: results } = await db
       .from('mt_first_results')
