@@ -17,7 +17,7 @@ interface StudentLoginPageProps {
 
 export default async function StudentLoginPage({ searchParams }: StudentLoginPageProps) {
   const { next } = await searchParams;
-  const nextPath = next && next.startsWith('/') && !next.startsWith('//') ? next : '/mock-tests';
+  const nextPath = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
 
   return (
     <>

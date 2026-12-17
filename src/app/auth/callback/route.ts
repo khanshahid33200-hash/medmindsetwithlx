@@ -4,8 +4,8 @@ import { createServiceSupabaseClient } from '@/lib/supabase/service';
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
-  const rawNext = request.nextUrl.searchParams.get('next') || '/mock-tests';
-  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/mock-tests';
+  const rawNext = request.nextUrl.searchParams.get('next') || '/dashboard';
+  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/dashboard';
 
   if (code) {
     const supabase = await createServerSupabaseClient();

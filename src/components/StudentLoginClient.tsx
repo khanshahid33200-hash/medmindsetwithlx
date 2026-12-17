@@ -8,7 +8,7 @@ interface StudentLoginClientProps {
   nextPath?: string;
 }
 
-export function StudentLoginClient({ nextPath = '/mock-tests' }: StudentLoginClientProps) {
+export function StudentLoginClient({ nextPath = '/dashboard' }: StudentLoginClientProps) {
   const [checking, setChecking] = useState(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
@@ -49,7 +49,7 @@ export function StudentLoginClient({ nextPath = '/mock-tests' }: StudentLoginCli
         return;
       }
 
-      const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/mock-tests';
+      const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/dashboard';
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
 
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
@@ -95,10 +95,10 @@ export function StudentLoginClient({ nextPath = '/mock-tests' }: StudentLoginCli
           </div>
           <div className="flex flex-col gap-3">
             <Link
-              href={nextPath.startsWith('/') ? nextPath : '/mock-tests'}
+              href={nextPath.startsWith('/') ? nextPath : '/dashboard'}
               className="w-full rounded-full bg-[#0D7A5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#095C47]"
             >
-              Continue to Mock Tests →
+              Open Student Dashboard →
             </Link>
             <button
               type="button"

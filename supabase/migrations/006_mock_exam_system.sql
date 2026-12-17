@@ -25,6 +25,7 @@ create table if not exists public.mock_tests (
   updated_at timestamptz not null default timezone('utc', now())
 );
 
+drop trigger if exists trg_mock_tests_updated_at on public.mock_tests;
 create trigger trg_mock_tests_updated_at
   before update on public.mock_tests
   for each row execute function public.set_updated_at();
@@ -58,6 +59,7 @@ create index if not exists idx_mock_attempts_test_phone
 create index if not exists idx_mock_attempts_merit
   on public.mock_test_attempts (test_id, status, score desc, time_taken_ms asc);
 
+drop trigger if exists trg_mock_test_attempts_updated_at on public.mock_test_attempts;
 create trigger trg_mock_test_attempts_updated_at
   before update on public.mock_test_attempts
   for each row execute function public.set_updated_at();
