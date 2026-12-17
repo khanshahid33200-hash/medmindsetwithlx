@@ -52,11 +52,25 @@ export async function GET() {
     const testIds = (tests ?? []).map((t) => t.id as string);
     const qCounts = new Map<string, number>();
     const aCounts = new Map<string, number>();
+    const uniqueAttempted = new Map<string, Set<string>>();
+    const uniqueSubmitted = new Map<string, Set<string>>();
+    const submittedCounts = new Map<string, number>();
+    const inProgressCounts = new Map<string, number>();
+    const bestScores = new Map<string, number>();
+    const scoreSums = new Map<string, number>();
+    const scoreCounts = new Map<string, number>();
+
+    const globalUniqueAttempted = new Set<string>();
+    const globalUniqueSubmitted = new Set<string>();
+    let globalBestScore: number | null = null;
 
     if (testIds.length > 0) {
       const [{ data: qRows }, { data: aRows }] = await Promise.all([
         db.from('mt_questions').select('test_id').in('test_id', testIds),
-        db.from('mt_attempts').select('test_id').in('test_id', testIds),
+        db
+          .from('mt_attempts')
+          .select('test_id, student_id, status, score')
+          .in('test_id', testIds),
       ]);
       for (const r of qRows ?? []) {
         const tid = r.test_id as string;
@@ -64,19 +78,86 @@ export async function GET() {
       }
       for (const r of aRows ?? []) {
         const tid = r.test_id as string;
+        const sid = r.student_id as string;
+        const st = String(r.status || '');
         aCounts.set(tid, (aCounts.get(tid) ?? 0) + 1);
+
+        if (sid) {
+          let attSet = uniqueAttempted.get(tid);
+          if (!attSet) {
+            attSet = new Set<string>();
+            uniqueAttempted.set(tid, attSet);
+          }
+          attSet.add(sid);
+          globalUniqueAttempted.add(sid);
+        }
+
+        if (st === 'in_progress') {
+          inProgressCounts.set(tid, (inProgressCounts.get(tid) ?? 0) + 1);
+        } else {
+          submittedCounts.set(tid, (submittedCounts.get(tid) ?? 0) + 1);
+          if (sid) {
+            let subSet = uniqueSubmitted.get(tid);
+            if (!subSet) {
+              subSet = new Set<string>();
+              uniqueSubmitted.set(tid, subSet);
+            }
+            subSet.add(sid);
+            globalUniqueSubmitted.add(sid);
+          }
+          if (r.score !== null && r.score !== undefined) {
+            const numScore = Number(r.score);
+            if (Number.isFinite(numScore)) {
+              const prevBest = bestScores.get(tid);
+              if (prevBest === undefined || numScore > prevBest) {
+                bestScores.set(tid, numScore);
+              }
+              if (globalBestScore === null || numScore > globalBestScore) {
+                globalBestScore = numScore;
+              }
+              scoreSums.set(tid, (scoreSums.get(tid) ?? 0) + numScore);
+              scoreCounts.set(tid, (scoreCounts.get(tid) ?? 0) + 1);
+            }
+          }
+        }
       }
     }
 
-    const enriched = (tests ?? []).map((t) => ({
-      ...t,
-      marks_correct: Number(t.marks_correct),
-      marks_negative: Number(t.marks_negative),
-      question_count: qCounts.get(t.id as string) ?? 0,
-      attempt_count: aCounts.get(t.id as string) ?? 0,
-    }));
+    const enriched = (tests ?? []).map((t) => {
+      const tid = t.id as string;
+      const attemptsTotal = aCounts.get(tid) ?? 0;
+      const submittedTotal = submittedCounts.get(tid) ?? 0;
+      const scCount = scoreCounts.get(tid) ?? 0;
+      const avgScore =
+        scCount > 0 ? Number(((scoreSums.get(tid) ?? 0) / scCount).toFixed(2)) : null;
+      return {
+        ...t,
+        marks_correct: Number(t.marks_correct),
+        marks_negative: Number(t.marks_negative),
+        question_count: qCounts.get(tid) ?? 0,
+        attempt_count: attemptsTotal,
+        unique_attempted: uniqueAttempted.get(tid)?.size ?? 0,
+        unique_submitted: uniqueSubmitted.get(tid)?.size ?? 0,
+        submitted_count: submittedTotal,
+        in_progress_count: inProgressCounts.get(tid) ?? 0,
+        best_score: bestScores.get(tid) ?? null,
+        avg_score: avgScore,
+        completion_rate:
+          attemptsTotal > 0 ? Math.round((submittedTotal / attemptsTotal) * 100) : 0,
+      };
+    });
 
-    return NextResponse.json({ tests: enriched });
+    const summary = {
+      total_tests: enriched.length,
+      published_tests: enriched.filter((t) => t.status === 'published').length,
+      total_questions: enriched.reduce((sum, t) => sum + t.question_count, 0),
+      total_attempts: enriched.reduce((sum, t) => sum + t.attempt_count, 0),
+      total_unique_students_attempted: globalUniqueAttempted.size,
+      total_unique_students_submitted: globalUniqueSubmitted.size,
+      overall_best_score: globalBestScore,
+    };
+
+    return NextResponse.json({ tests: enriched, summary });
   } catch (err) {
     return handleMtRouteError(err);
   }

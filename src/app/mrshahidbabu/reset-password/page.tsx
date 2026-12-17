@@ -35,7 +35,7 @@ export default function ResetPasswordPage() {
       } else {
         setMessage({ type: 'success', text: 'Password updated. Redirecting to Admin Panel...' });
         setTimeout(() => {
-          router.push('/admin');
+          router.push('/mrshahidbabu');
           router.refresh();
         }, 1200);
       }
@@ -110,7 +110,7 @@ export default function ResetPasswordPage() {
         </form>
 
         <div className="mt-5 text-xs">
-          <Link href="/admin/login" className="font-semibold text-[#0D7A5F] hover:underline">
+          <Link href="/mrshahidbabu/login" className="font-semibold text-[#0D7A5F] hover:underline">
             ← Back to Sign In
           </Link>
         </div>

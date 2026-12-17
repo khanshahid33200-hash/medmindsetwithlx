@@ -205,7 +205,7 @@ export const DEFAULT_PRIVACY_POLICY: LegalDocumentContent = {
     },
     {
       title: '4. Cookies & Authentication',
-      body: 'Public pages do not run invasive tracking or advertising cookies. Essential session cookies are used exclusively on /admin for secure administrator authentication.',
+      body: 'Public pages do not run invasive tracking or advertising cookies. Essential session cookies are used exclusively on the administrator portal for secure authentication.',
     },
     {
       title: '5. Data Retention & Contact',

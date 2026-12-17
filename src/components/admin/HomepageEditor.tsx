@@ -82,13 +82,13 @@ export function HomepageEditor({
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/videos"
+            href="/mrshahidbabu/videos"
             className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
           >
             Featured Videos
           </Link>
           <Link
-            href="/admin/test-series"
+            href="/mrshahidbabu/test-series"
             className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
           >
             Test Series Cards

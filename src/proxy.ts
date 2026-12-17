@@ -36,11 +36,12 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isLoginRoute = pathname === '/admin/login' || pathname === '/admin/reset-password';
+  const isLoginRoute =
+    pathname === '/mrshahidbabu/login' || pathname === '/mrshahidbabu/reset-password';
 
-  if (pathname.startsWith('/admin') && !isLoginRoute && !user) {
+  if (pathname.startsWith('/mrshahidbabu') && !isLoginRoute && !user) {
     const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = '/admin/login';
+    loginUrl.pathname = '/mrshahidbabu/login';
     loginUrl.searchParams.set('next', pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -49,5 +50,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: ['/mrshahidbabu/:path*'],
 };

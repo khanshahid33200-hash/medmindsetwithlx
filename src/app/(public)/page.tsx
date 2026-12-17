@@ -147,6 +147,13 @@ export default async function HomePage() {
               )}
 
               <Link
+                href="/login"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0B6E53] px-7 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#08543f]"
+              >
+                Mock Test →
+              </Link>
+
+              <Link
                 href="/mock-tests"
                 className="glass-panel inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-[#061121] transition-all hover:border-[#061121]"
               >

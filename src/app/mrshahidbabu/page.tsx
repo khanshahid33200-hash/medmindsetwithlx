@@ -84,13 +84,14 @@ export default async function AdminDashboardPage() {
           <h2 className="text-base font-bold text-[#0B1F3A]">Quick Management</h2>
           <div className="mt-4 grid gap-2.5">
             {[
-              { href: '/admin/homepage', title: 'Edit Homepage & Teacher Photo' },
-              { href: '/admin/about', title: 'Edit About Us, Founder & Legal Pages' },
-              { href: '/admin/pdfs', title: 'Manage Google Drive PDF Library' },
-              { href: '/admin/test-series', title: 'Manage Test Series Cards' },
-              { href: '/admin/videos', title: 'Sync & Feature YouTube Videos' },
-              { href: '/admin/announcements', title: 'Publish or Schedule Updates' },
-              { href: '/admin/settings', title: 'Logo, Social URLs, SEO & Footer' },
+              { href: '/mrshahidbabu/homepage', title: 'Edit Homepage & Teacher Photo' },
+              { href: '/mrshahidbabu/about', title: 'Edit About Us, Founder & Legal Pages' },
+              { href: '/mrshahidbabu/pdfs', title: 'Manage Google Drive PDF Library' },
+              { href: '/mrshahidbabu/mock-tests', title: 'Manage Mock Tests & Analytics' },
+              { href: '/mrshahidbabu/test-series', title: 'Manage Test Series Cards' },
+              { href: '/mrshahidbabu/videos', title: 'Sync & Feature YouTube Videos' },
+              { href: '/mrshahidbabu/announcements', title: 'Publish or Schedule Updates' },
+              { href: '/mrshahidbabu/settings', title: 'Logo, Social URLs, SEO & Footer' },
             ].map((item) => (
               <Link
                 key={item.href}
@@ -107,7 +108,7 @@ export default async function AdminDashboardPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-7">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#0B1F3A]">Recent Contact Messages</h2>
-            <Link href="/admin/contact" className="text-xs font-semibold text-[#0D7A5F] hover:underline">
+            <Link href="/mrshahidbabu/contact" className="text-xs font-semibold text-[#0D7A5F] hover:underline">
               View all →
             </Link>
           </div>

@@ -52,7 +52,7 @@ export async function getVerifiedSuperAdmin(): Promise<VerifiedAdminSession | nu
 export async function requireSuperAdmin(): Promise<VerifiedAdminSession> {
   const session = await getVerifiedSuperAdmin();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/mrshahidbabu/login');
   }
   return session;
 }

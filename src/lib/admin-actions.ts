@@ -27,7 +27,7 @@ export async function signOutAdminAction(): Promise<void> {
   if (supabase) {
     await supabase.auth.signOut();
   }
-  redirect('/admin/login');
+  redirect('/mrshahidbabu/login');
 }
 
 export async function upsertWebsiteContentAction(
@@ -55,7 +55,7 @@ export async function upsertWebsiteContentAction(
   }
 
   revalidatePublicSite([CACHE_TAGS.content]);
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/mrshahidbabu', 'layout');
   return { ok: true, message: 'Content saved and published.' };
 }
 
@@ -93,7 +93,7 @@ export async function saveWebsiteSettingsAction(
   }
 
   revalidatePublicSite([CACHE_TAGS.settings]);
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/mrshahidbabu', 'layout');
   return { ok: true, message: 'Website settings updated.' };
 }
 
@@ -133,8 +133,8 @@ export async function savePdfResourceAction(input: Record<string, unknown>): Pro
   }
 
   revalidatePublicSite([CACHE_TAGS.pdfs]);
-  revalidatePath('/admin/pdfs');
-  revalidatePath('/admin');
+  revalidatePath('/mrshahidbabu/pdfs');
+  revalidatePath('/mrshahidbabu');
   return { ok: true, message: 'PDF resource saved.' };
 }
 
@@ -147,8 +147,8 @@ export async function deletePdfResourceAction(id: string): Promise<ActionResult>
   if (error) return { ok: false, message: error.message };
 
   revalidatePublicSite([CACHE_TAGS.pdfs]);
-  revalidatePath('/admin/pdfs');
-  revalidatePath('/admin');
+  revalidatePath('/mrshahidbabu/pdfs');
+  revalidatePath('/mrshahidbabu');
   return { ok: true, message: 'PDF resource deleted.' };
 }
 
@@ -193,8 +193,8 @@ export async function saveTestSeriesAction(input: Record<string, unknown>): Prom
   }
 
   revalidatePublicSite([CACHE_TAGS.testSeries]);
-  revalidatePath('/admin/test-series');
-  revalidatePath('/admin');
+  revalidatePath('/mrshahidbabu/test-series');
+  revalidatePath('/mrshahidbabu');
   return { ok: true, message: 'Test series card saved.' };
 }
 
@@ -207,8 +207,8 @@ export async function deleteTestSeriesAction(id: string): Promise<ActionResult> 
   if (error) return { ok: false, message: error.message };
 
   revalidatePublicSite([CACHE_TAGS.testSeries]);
-  revalidatePath('/admin/test-series');
-  revalidatePath('/admin');
+  revalidatePath('/mrshahidbabu/test-series');
+  revalidatePath('/mrshahidbabu');
   return { ok: true, message: 'Test series card deleted.' };
 }
 
@@ -247,7 +247,7 @@ export async function saveCategoryAction(input: Record<string, unknown>): Promis
   }
 
   revalidatePublicSite([CACHE_TAGS.categories]);
-  revalidatePath('/admin/categories');
+  revalidatePath('/mrshahidbabu/categories');
   return { ok: true, message: 'Category saved successfully.' };
 }
 
@@ -260,7 +260,7 @@ export async function deleteCategoryAction(id: string): Promise<ActionResult> {
   if (error) return { ok: false, message: error.message };
 
   revalidatePublicSite([CACHE_TAGS.categories, CACHE_TAGS.videos]);
-  revalidatePath('/admin/categories');
+  revalidatePath('/mrshahidbabu/categories');
   return { ok: true, message: 'Category deleted.' };
 }
 
@@ -316,7 +316,7 @@ export async function saveAnnouncementAction(input: Record<string, unknown>): Pr
   }
 
   revalidatePublicSite([CACHE_TAGS.announcements]);
-  revalidatePath('/admin/announcements');
+  revalidatePath('/mrshahidbabu/announcements');
   return { ok: true, message: 'Announcement saved.' };
 }
 
@@ -329,7 +329,7 @@ export async function deleteAnnouncementAction(id: string): Promise<ActionResult
   if (error) return { ok: false, message: error.message };
 
   revalidatePublicSite([CACHE_TAGS.announcements]);
-  revalidatePath('/admin/announcements');
+  revalidatePath('/mrshahidbabu/announcements');
   return { ok: true, message: 'Announcement deleted.' };
 }
 
@@ -380,7 +380,7 @@ export async function addManualVideoAction(input: {
   }
 
   revalidatePublicSite([CACHE_TAGS.videos]);
-  revalidatePath('/admin/videos');
+  revalidatePath('/mrshahidbabu/videos');
   return { ok: true, message: `Video "${finalTitle}" added.` };
 }
 
@@ -402,7 +402,7 @@ export async function updateVideoAdminMetaAction(
   if (error) return { ok: false, message: error.message };
 
   revalidatePublicSite([CACHE_TAGS.videos]);
-  revalidatePath('/admin/videos');
+  revalidatePath('/mrshahidbabu/videos');
   return { ok: true, message: 'Video updated.' };
 }
 
@@ -417,8 +417,8 @@ export async function updateContactStatusAction(
   const { error } = await supabase.from('contact_messages').update({ status }).eq('id', id);
   if (error) return { ok: false, message: error.message };
 
-  revalidatePath('/admin/contact');
-  revalidatePath('/admin');
+  revalidatePath('/mrshahidbabu/contact');
+  revalidatePath('/mrshahidbabu');
   return { ok: true, message: `Message marked as ${status}.` };
 }
 
@@ -430,7 +430,7 @@ export async function deleteContactMessageAction(id: string): Promise<ActionResu
   const { error } = await supabase.from('contact_messages').delete().eq('id', id);
   if (error) return { ok: false, message: error.message };
 
-  revalidatePath('/admin/contact');
-  revalidatePath('/admin');
+  revalidatePath('/mrshahidbabu/contact');
+  revalidatePath('/mrshahidbabu');
   return { ok: true, message: 'Message deleted.' };
 }

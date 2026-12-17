@@ -18,7 +18,6 @@ const NAV_LINKS = [
   { href: '/updates', label: 'Updates' },
   { href: '/mock-tests', label: 'Mock Tests' },
   { href: '/dashboard', label: 'Dashboard' },
-  { href: '/login', label: 'Login' },
   { href: '/contact', label: 'Contact Us' },
 ];
 
@@ -83,10 +82,10 @@ export function SiteHeader({ settings, latestAnnouncement }: SiteHeaderProps) {
 
           <div className="hidden items-center gap-2.5 lg:flex">
             <Link
-              href="/pdfs"
-              className="inline-flex items-center gap-2 rounded-full bg-[#0B6E53] px-5 py-2 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-[#08543f]"
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-full bg-[#061121] px-7 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#0B6E53]"
             >
-              Explore PDFs
+              Student Login
               <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -132,11 +131,11 @@ export function SiteHeader({ settings, latestAnnouncement }: SiteHeaderProps) {
                 );
               })}
               <Link
-                href="/pdfs"
+                href="/login"
                 onClick={() => setMenuOpen(false)}
-                className="mt-2 inline-flex items-center justify-center rounded-full bg-[#0B6E53] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#08543f]"
+                className="mt-2 inline-flex items-center justify-center rounded-full bg-[#061121] px-6 py-3 text-base font-bold text-white shadow-md hover:bg-[#0B6E53]"
               >
-                Explore PDFs →
+                Student Login →
               </Link>
             </nav>
           </div>

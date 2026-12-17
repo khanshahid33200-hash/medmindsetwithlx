@@ -18,6 +18,23 @@ interface MtTestSummary {
   answers_release: 'after_submit' | 'after_window';
   question_count: number;
   attempt_count: number;
+  unique_attempted?: number;
+  unique_submitted?: number;
+  submitted_count?: number;
+  in_progress_count?: number;
+  best_score?: number | null;
+  avg_score?: number | null;
+  completion_rate?: number;
+}
+
+interface MtAnalyticsSummary {
+  total_tests: number;
+  published_tests: number;
+  total_questions: number;
+  total_attempts: number;
+  total_unique_students_attempted: number;
+  total_unique_students_submitted: number;
+  overall_best_score: number | null;
 }
 
 interface MtTestDetail extends MtTestSummary {
@@ -66,7 +83,9 @@ function slugify(value: string): string {
 
 export function MtAdminManager() {
   const [tests, setTests] = useState<MtTestSummary[]>([]);
+  const [analyticsSummary, setAnalyticsSummary] = useState<MtAnalyticsSummary | null>(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [refreshingList, setRefreshingList] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Create draft form
@@ -110,15 +129,18 @@ export function MtAdminManager() {
       const res = await fetch('/api/admin/mt/tests');
       const json = (await res.json()) as {
         tests?: MtTestSummary[];
+        summary?: MtAnalyticsSummary;
         error?: { message: string };
       };
       if (res.ok && json.tests) {
         setTests(json.tests);
+        if (json.summary) setAnalyticsSummary(json.summary);
       } else if (json.error) {
         setFeedback({ ok: false, text: json.error.message });
       }
     } finally {
       setLoadingList(false);
+      setRefreshingList(false);
     }
   }, []);
 
@@ -486,9 +508,77 @@ export function MtAdminManager() {
         </div>
       </form>
 
-      {/* Tests List */}
+      {/* Analytics Summary (Zero Extra DB Queries) */}
+      {analyticsSummary ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#627D98] uppercase">Total Tests</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+              {analyticsSummary.total_tests}
+            </p>
+            <p className="text-[11px] text-[#0D7A5F]">
+              {analyticsSummary.published_tests} published
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#627D98] uppercase">Total Questions</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+              {analyticsSummary.total_questions}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#627D98] uppercase">
+              Unique Attempted
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+              {analyticsSummary.total_unique_students_attempted}
+            </p>
+            <p className="text-[11px] text-[#627D98]">Unique students</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#627D98] uppercase">
+              Unique Submitted
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0D7A5F]">
+              {analyticsSummary.total_unique_students_submitted}
+            </p>
+            <p className="text-[11px] text-[#627D98]">Unique students</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#627D98] uppercase">Total Attempts</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+              {analyticsSummary.total_attempts}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#627D98] uppercase">Top Score</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+              {analyticsSummary.overall_best_score !== null
+                ? analyticsSummary.overall_best_score
+                : '—'}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Tests List & Test-Wise Analytics */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <h2 className="text-base font-bold text-[#0B1F3A]">All Mock Tests ({tests.length})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-[#0B1F3A]">
+            Test-Wise Analytics &amp; Management ({tests.length})
+          </h2>
+          <button
+            type="button"
+            disabled={loadingList || refreshingList}
+            onClick={() => {
+              setRefreshingList(true);
+              void loadTests();
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-60"
+          >
+            {refreshingList ? 'Refreshing...' : '↻ Refresh Analytics'}
+          </button>
+        </div>
         {loadingList ? (
           <p className="mt-3 text-sm text-[#627D98]">Loading mock tests...</p>
         ) : tests.length === 0 ? (
@@ -503,8 +593,11 @@ export function MtAdminManager() {
                   <th className="px-3 py-2">Title</th>
                   <th className="px-3 py-2">Status</th>
                   <th className="px-3 py-2">Price</th>
-                  <th className="px-3 py-2">Questions</th>
-                  <th className="px-3 py-2">Attempts</th>
+                  <th className="px-3 py-2">Qs</th>
+                  <th className="px-3 py-2">Unique Attempted</th>
+                  <th className="px-3 py-2">Unique Submitted</th>
+                  <th className="px-3 py-2">Best / Avg Score</th>
+                  <th className="px-3 py-2">Total Attempts</th>
                   <th className="px-3 py-2 text-right">Manage</th>
                 </tr>
               </thead>
@@ -535,7 +628,35 @@ export function MtAdminManager() {
                       {t.price_paise === 0 ? 'Free' : `₹${(t.price_paise / 100).toFixed(0)}`}
                     </td>
                     <td className="px-3 py-2.5">{t.question_count}</td>
-                    <td className="px-3 py-2.5">{t.attempt_count}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#0B1F3A]">
+                      {t.unique_attempted ?? 0}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="font-semibold text-[#0D7A5F]">
+                        {t.unique_submitted ?? 0}
+                      </span>
+                      <span className="ml-1.5 text-[11px] text-[#627D98]">
+                        ({t.completion_rate ?? 0}%)
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="font-semibold text-[#0B1F3A]">
+                        {t.best_score !== null && t.best_score !== undefined ? t.best_score : '—'}
+                      </span>
+                      {t.avg_score !== null && t.avg_score !== undefined ? (
+                        <span className="ml-1.5 text-[11px] text-[#627D98]">
+                          (avg {t.avg_score})
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span>{t.attempt_count}</span>
+                      {(t.in_progress_count ?? 0) > 0 ? (
+                        <span className="ml-1 text-[11px] text-amber-700">
+                          ({t.in_progress_count} active)
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"

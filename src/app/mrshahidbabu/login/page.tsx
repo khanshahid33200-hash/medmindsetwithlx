@@ -69,7 +69,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.push('/admin');
+      router.push('/mrshahidbabu');
       router.refresh();
     } catch {
       setMessage({ type: 'error', text: 'Authentication failed. Please try again.' });
@@ -92,7 +92,7 @@ export default function AdminLoginPage() {
 
     try {
       const supabase = createBrowserSupabaseClient();
-      const redirectTo = `${window.location.origin}/auth/callback?next=/admin/reset-password`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=/mrshahidbabu/reset-password`;
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo,
       });

@@ -14,17 +14,17 @@ interface AdminShellProps {
 }
 
 const ADMIN_NAV = [
-  { href: '/admin', label: 'Dashboard' },
-  { href: '/admin/homepage', label: 'Homepage' },
-  { href: '/admin/about', label: 'About Us & Legal' },
-  { href: '/admin/videos', label: 'YouTube Videos' },
-  { href: '/admin/pdfs', label: 'PDF Resources' },
-  { href: '/admin/mock-tests', label: 'Mock Test Management' },
-  { href: '/admin/test-series', label: 'Test Series' },
-  { href: '/admin/announcements', label: 'Updates' },
-  { href: '/admin/categories', label: 'Categories' },
-  { href: '/admin/contact', label: 'Contact Messages' },
-  { href: '/admin/settings', label: 'Settings, Social & SEO' },
+  { href: '/mrshahidbabu', label: 'Dashboard' },
+  { href: '/mrshahidbabu/homepage', label: 'Homepage' },
+  { href: '/mrshahidbabu/about', label: 'About Us & Legal' },
+  { href: '/mrshahidbabu/videos', label: 'YouTube Videos' },
+  { href: '/mrshahidbabu/pdfs', label: 'PDF Resources' },
+  { href: '/mrshahidbabu/mock-tests', label: 'Mock Test Management' },
+  { href: '/mrshahidbabu/test-series', label: 'Test Series' },
+  { href: '/mrshahidbabu/announcements', label: 'Updates' },
+  { href: '/mrshahidbabu/categories', label: 'Categories' },
+  { href: '/mrshahidbabu/contact', label: 'Contact Messages' },
+  { href: '/mrshahidbabu/settings', label: 'Settings, Social & SEO' },
 ];
 
 export function AdminShell({ adminName, adminEmail, siteName, children }: AdminShellProps) {
@@ -46,7 +46,7 @@ export function AdminShell({ adminName, adminEmail, siteName, children }: AdminS
                 <path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" />
               </svg>
             </button>
-            <Link href="/admin">
+            <Link href="/mrshahidbabu">
               <BrandMark siteName={siteName} tagline="Super Admin Panel" compact />
             </Link>
           </div>
@@ -87,8 +87,8 @@ export function AdminShell({ adminName, adminEmail, siteName, children }: AdminS
           <nav className="mt-2 space-y-1" aria-label="Admin Navigation">
             {ADMIN_NAV.map((item) => {
               const active =
-                item.href === '/admin'
-                  ? pathname === '/admin'
+                item.href === '/mrshahidbabu'
+                  ? pathname === '/mrshahidbabu'
                   : pathname.startsWith(item.href);
 
               return (
