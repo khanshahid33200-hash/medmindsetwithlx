@@ -263,7 +263,8 @@ export function MtStudentDashboard({
         );
         const json = (await res.json()) as { status?: string };
         if (json.status === 'paid') {
-          setPaymentBanner('Payment confirmed! Your mock test is now unlocked under MY MOCK TESTS.');
+          setPaymentBanner('Payment confirmed! Your mock test is now unlocked below — click Attempt Test to begin.');
+          setTab('tests');
           await loadDashboard();
           return;
         }

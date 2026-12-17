@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMtServiceDb } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
+import { grantStudentTestAccess } from '@/lib/mt/payments';
 
 const MAX_WEBHOOK_BYTES = 64 * 1024;
 
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     const cfPaymentId = String(
       payment.cf_payment_id || data.cf_payment_id || order.order_id || ''
     ).trim();
-    const cfOrderId = String(order.order_id || data.order_id || '').trim() || null;
+    const ourOrderId = String(order.order_id || data.order_id || '').trim() || null;
     const paymentStatus = String(
       payment.payment_status || order.order_status || data.order_status || ''
     ).toUpperCase();
@@ -77,7 +78,6 @@ export async function POST(request: NextRequest) {
 
     const db = getMtServiceDb();
 
-    // Idempotent deduplication
     const { data: existingEvent } = await db
       .from('mt_webhook_events')
       .select('event_key, processed_at')
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       {
         event_key: eventKey,
         type: eventType,
-        order_id: cfOrderId,
+        order_id: ourOrderId,
         payload: {
           type: eventType,
           payment_status: paymentStatus,
@@ -108,17 +108,70 @@ export async function POST(request: NextRequest) {
       eventType === 'PAYMENT_SUCCESS_WEBHOOK' ||
       eventType === 'PAYMENT_FORM_ORDER_WEBHOOK';
 
+    const amountRupees = Number(
+      payment.payment_amount ?? order.order_amount ?? data.order_amount ?? 0
+    );
+    const amountPaise = Math.max(0, Math.round(amountRupees * 100));
+
+    // 1. Check if this matches a specific mt_orders row (PG Order Checkout)
+    if (ourOrderId) {
+      const { data: mtOrder } = await db
+        .from('mt_orders')
+        .select('id, student_id, test_id, amount_paise, status')
+        .eq('id', ourOrderId)
+        .maybeSingle();
+
+      if (mtOrder) {
+        if (isPaid) {
+          if (amountPaise !== Number(mtOrder.amount_paise)) {
+            await db.from('mt_audit_logs').insert({
+              action: 'failed_amount_mismatch',
+              entity: 'mt_orders',
+              entity_id: mtOrder.id as string,
+              meta: { expected: mtOrder.amount_paise, received: amountPaise, cfPaymentId },
+            });
+          } else {
+            await db
+              .from('mt_orders')
+              .update({
+                status: 'paid',
+                cf_payment_id: cfPaymentId || null,
+                payment_method: String(payment.payment_group || 'Cashfree'),
+                paid_at: new Date().toISOString(),
+              })
+              .eq('id', mtOrder.id);
+
+            await grantStudentTestAccess({
+              studentId: mtOrder.student_id as string,
+              testId: mtOrder.test_id as string,
+              orderId: mtOrder.id as string,
+              accessSource: 'single',
+            });
+          }
+        } else if (paymentStatus === 'FAILED') {
+          await db
+            .from('mt_orders')
+            .update({ status: 'failed' })
+            .eq('id', mtOrder.id)
+            .neq('status', 'paid');
+        }
+
+        await db
+          .from('mt_webhook_events')
+          .update({ processed_at: new Date().toISOString() })
+          .eq('event_key', eventKey);
+
+        return NextResponse.json({ ok: true }, { status: 200 });
+      }
+    }
+
+    // 2. Payment Form webhook flow (matches student by email or phone)
     if (isPaid && cfPaymentId) {
-      const amountRupees = Number(
-        payment.payment_amount ?? order.order_amount ?? data.order_amount ?? 0
-      );
-      const amountPaise = Math.max(0, Math.round(amountRupees * 100));
       const customerEmail = String(customer.customer_email || customer.email || '')
         .trim()
         .toLowerCase();
       const customerPhone = normalizePhone(customer.customer_phone || customer.phone);
 
-      // Find matching student by email or phone
       let matchedStudentId: string | null = null;
       if (customerEmail) {
         const { data: byEmail } = await db
@@ -137,11 +190,10 @@ export async function POST(request: NextRequest) {
         matchedStudentId = (byPhone?.student_id as string | undefined) ?? null;
       }
 
-      // Record verified payment
       await db.from('mt_verified_payments').upsert(
         {
           cf_payment_id: cfPaymentId,
-          cf_order_id: cfOrderId,
+          cf_order_id: ourOrderId,
           customer_email: customerEmail || null,
           customer_phone: customerPhone || null,
           amount_paise: amountPaise,
@@ -153,7 +205,6 @@ export async function POST(request: NextRequest) {
         { onConflict: 'cf_payment_id', ignoreDuplicates: true }
       );
 
-      // If student is already registered, immediately grant access to matching paid tests
       if (matchedStudentId) {
         const { data: paidTests } = await db
           .from('mt_tests')
@@ -163,28 +214,14 @@ export async function POST(request: NextRequest) {
 
         for (const t of paidTests ?? []) {
           if (amountPaise >= Number(t.price_paise)) {
-            await db
-              .from('mt_access')
-              .upsert(
-                {
-                  student_id: matchedStudentId,
-                  test_id: t.id as string,
-                  granted_at: new Date().toISOString(),
-                },
-                { onConflict: 'student_id,test_id', ignoreDuplicates: true }
-              );
+            await grantStudentTestAccess({
+              studentId: matchedStudentId,
+              testId: t.id as string,
+              accessSource: 'single',
+            });
           }
         }
       }
-
-      console.info(
-        JSON.stringify({
-          event: 'cashfree_form_payment_verified',
-          cf_payment_id: cfPaymentId,
-          amount_paise: amountPaise,
-          matched_student: Boolean(matchedStudentId),
-        })
-      );
     }
 
     await db

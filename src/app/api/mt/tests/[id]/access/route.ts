@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
+import { grantStudentTestAccess, verifyAndSyncCashfreeOrder } from '@/lib/mt/payments';
 
 export async function GET(
   _request: NextRequest,
@@ -49,7 +50,33 @@ export async function GET(
     let owned =
       test.price_paise === 0 || (Boolean(accessRow) && accessRow?.revoked_at === null);
 
-    // If paid test isn't in mt_access yet, check verified Cashfree Form payments by student email/phone
+    // 1. If student has a pending Cashfree PG order for this specific test, verify it with Cashfree now
+    if (!owned && test.price_paise > 0) {
+      const { data: pendingOrders } = await db
+        .from('mt_orders')
+        .select('id, student_id, test_id, amount_paise, status')
+        .eq('student_id', student.studentId)
+        .eq('test_id', testId)
+        .in('status', ['pending', 'paid'])
+        .order('created_at', { ascending: false })
+        .limit(3);
+
+      for (const ord of pendingOrders ?? []) {
+        const resStatus = await verifyAndSyncCashfreeOrder({
+          id: ord.id as string,
+          student_id: ord.student_id as string,
+          test_id: ord.test_id as string,
+          amount_paise: Number(ord.amount_paise),
+          status: String(ord.status),
+        });
+        if (resStatus === 'paid') {
+          owned = true;
+          break;
+        }
+      }
+    }
+
+    // 2. Also check verified Cashfree Payment Form records by student email/phone
     if (!owned && test.price_paise > 0) {
       const { data: profile } = await db
         .from('mt_student_profiles')
@@ -77,16 +104,11 @@ export async function GET(
 
       const { data: matchedPayment } = await paidQuery.maybeSingle();
       if (matchedPayment) {
-        await db
-          .from('mt_access')
-          .upsert(
-            {
-              student_id: student.studentId,
-              test_id: testId,
-              granted_at: new Date().toISOString(),
-            },
-            { onConflict: 'student_id,test_id', ignoreDuplicates: true }
-          );
+        await grantStudentTestAccess({
+          studentId: student.studentId,
+          testId,
+          accessSource: 'single',
+        });
         owned = true;
       }
     }

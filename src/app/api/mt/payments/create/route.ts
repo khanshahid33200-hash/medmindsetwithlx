@@ -175,7 +175,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    await db.from('mt_orders').insert({
+    const { error: insErr } = await db.from('mt_orders').insert({
       id: orderId,
       student_id: student.studentId,
       test_id: test.id,
@@ -189,6 +189,23 @@ export async function POST(request: NextRequest) {
       payment_session_id: cfJson.payment_session_id,
       expires_at: expiresAt,
     });
+
+    if (insErr) {
+      // Fallback if 013 columns are not yet applied
+      const { error: fallbackInsErr } = await db.from('mt_orders').insert({
+        id: orderId,
+        student_id: student.studentId,
+        test_id: test.id,
+        amount_paise: amountPaise,
+        status: 'pending',
+        cf_order_id: cfJson.cf_order_id ? String(cfJson.cf_order_id) : null,
+        payment_session_id: cfJson.payment_session_id,
+        expires_at: expiresAt,
+      });
+      if (fallbackInsErr) {
+        throw new MtApiError('DB_ERROR', `Failed to save order: ${fallbackInsErr.message}`, 500);
+      }
+    }
 
     return NextResponse.json({
       order_id: orderId,

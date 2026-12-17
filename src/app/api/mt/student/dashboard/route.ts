@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { handleMtRouteError } from '@/lib/mt/errors';
+import { verifyAndSyncCashfreeOrder } from '@/lib/mt/payments';
 import { computeCompetitionRanks } from '@/lib/mt/scoring';
 
 export async function GET() {
@@ -97,8 +98,36 @@ export async function GET() {
       }
     }
 
+    // Auto-verify any recent pending Cashfree orders before returning dashboard lists
+    const pendingOrders = (orders ?? []).filter((o) => o.status === 'pending').slice(0, 2);
+    let refreshedAccessRows = accessRows;
+    if (pendingOrders.length > 0) {
+      let anyUnlocked = false;
+      for (const po of pendingOrders) {
+        const resStatus = await verifyAndSyncCashfreeOrder({
+          id: po.id as string,
+          student_id: student.studentId,
+          test_id: po.test_id as string,
+          amount_paise: Number(po.amount_paise),
+          status: String(po.status),
+        });
+        if (resStatus === 'paid') {
+          po.status = 'paid';
+          anyUnlocked = true;
+        }
+      }
+      if (anyUnlocked) {
+        const { data: latestAcc } = await db
+          .from('mt_access')
+          .select('test_id, order_id, access_source, bundle_id, granted_at, revoked_at')
+          .eq('student_id', student.studentId)
+          .order('granted_at', { ascending: false });
+        refreshedAccessRows = latestAcc;
+      }
+    }
+
     const testMap = new Map((tests ?? []).map((t) => [t.id as string, t]));
-    const activeAccessList = (accessRows ?? []).filter((a) => a.revoked_at === null);
+    const activeAccessList = (refreshedAccessRows ?? []).filter((a) => a.revoked_at === null);
     const accessMap = new Map(activeAccessList.map((a) => [a.test_id as string, a]));
 
     // Purchased Tests (sorted newest purchase first)
