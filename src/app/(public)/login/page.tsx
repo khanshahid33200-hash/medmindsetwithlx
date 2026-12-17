@@ -2,28 +2,35 @@ import type { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { StudentLoginClient } from '@/components/StudentLoginClient';
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Student Login',
   description:
-    'Student portal preview for MED MINDSET WITH LX. Access learning account, examination history, and results in Phase 2.',
+    'Sign in with Google to access MED MINDSET WITH LX mock tests, saved exam sessions, official ranks, and scorecards.',
   alternates: { canonical: '/login' },
 };
 
-export default function StudentLoginPage() {
+interface StudentLoginPageProps {
+  searchParams: Promise<{ next?: string }>;
+}
+
+export default async function StudentLoginPage({ searchParams }: StudentLoginPageProps) {
+  const { next } = await searchParams;
+  const nextPath = next && next.startsWith('/') && !next.startsWith('//') ? next : '/mock-tests';
+
   return (
     <>
       <PageHero
-        badge="Phase 2 Student Portal"
+        badge="Student Portal"
         title="Student"
         highlight="Login"
-        description="Access your learning account, examination history and results. Student accounts will open when Phase 2 Mock Tests launch."
+        description="Sign in with your Google account to take timed mock tests, resume from any device, and track your official rank."
       />
 
-      <section className="bg-white py-12 md:py-16">
+      <section className="py-12 md:py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <StudentLoginClient />
+          <StudentLoginClient nextPath={nextPath} />
         </div>
       </section>
     </>
