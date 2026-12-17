@@ -23,6 +23,15 @@ const updateProfileSchema = z
       })
       .optional()
       .nullable(),
+    dob: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Use YYYY-MM-DD format.')
+      .optional()
+      .nullable(),
+    gender: z.enum(['', 'Male', 'Female', 'Other', 'Prefer not to say']).optional().nullable(),
+    state: z.string().trim().max(60).optional().nullable(),
+    city: z.string().trim().max(60).optional().nullable(),
   })
   .strict();
 
@@ -30,22 +39,45 @@ export async function GET() {
   try {
     const student = await requireStudent();
     const db = getMtServiceDb();
+    const fallbackCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
-    const { data: profile } = await db
+    const { data: profile, error } = await db
       .from('mt_student_profiles')
-      .select('student_id, email, full_name, avatar_url, nickname, phone, consent_accepted_at')
+      .select(
+        'student_id, student_code, email, full_name, avatar_url, nickname, phone, dob, gender, state, city, created_at'
+      )
+      .eq('student_id', student.studentId)
+      .maybeSingle();
+
+    if (!error && profile) {
+      return NextResponse.json({
+        profile: {
+          ...profile,
+          student_code: profile.student_code || fallbackCode,
+        },
+      });
+    }
+
+    const { data: baseProfile } = await db
+      .from('mt_student_profiles')
+      .select('student_id, email, full_name, avatar_url, nickname, phone, created_at')
       .eq('student_id', student.studentId)
       .maybeSingle();
 
     return NextResponse.json({
-      profile: profile ?? {
+      profile: {
         student_id: student.studentId,
-        email: student.email,
-        full_name: student.fullName,
-        avatar_url: student.avatarUrl,
-        nickname: null,
-        phone: null,
-        consent_accepted_at: null,
+        student_code: fallbackCode,
+        email: baseProfile?.email ?? student.email,
+        full_name: baseProfile?.full_name ?? student.fullName,
+        avatar_url: baseProfile?.avatar_url ?? student.avatarUrl,
+        nickname: baseProfile?.nickname ?? null,
+        phone: baseProfile?.phone ?? null,
+        dob: null,
+        gender: null,
+        state: null,
+        city: null,
+        created_at: baseProfile?.created_at ?? new Date().toISOString(),
       },
     });
   } catch (err) {
@@ -58,21 +90,28 @@ export async function PATCH(request: NextRequest) {
     const student = await requireStudent();
     const body = updateProfileSchema.parse(await request.json());
     const db = getMtServiceDb();
+    const studentCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+
+    const payload: Record<string, unknown> = {
+      student_id: student.studentId,
+      email: student.email,
+      full_name: student.fullName,
+      avatar_url: student.avatarUrl,
+      student_code: studentCode,
+    };
+    if (body.nickname !== undefined) payload.nickname = body.nickname || null;
+    if (body.phone !== undefined) payload.phone = body.phone || null;
+    if (body.dob !== undefined) payload.dob = body.dob || null;
+    if (body.gender !== undefined) payload.gender = body.gender || null;
+    if (body.state !== undefined) payload.state = body.state || null;
+    if (body.city !== undefined) payload.city = body.city || null;
 
     const { data, error } = await db
       .from('mt_student_profiles')
-      .upsert(
-        {
-          student_id: student.studentId,
-          email: student.email,
-          full_name: student.fullName,
-          avatar_url: student.avatarUrl,
-          ...(body.nickname !== undefined ? { nickname: body.nickname || null } : {}),
-          ...(body.phone !== undefined ? { phone: body.phone || null } : {}),
-        },
-        { onConflict: 'student_id' }
+      .upsert(payload, { onConflict: 'student_id' })
+      .select(
+        'student_id, student_code, email, full_name, avatar_url, nickname, phone, dob, gender, state, city, created_at'
       )
-      .select('student_id, email, full_name, avatar_url, nickname, phone')
       .single();
 
     if (error) {

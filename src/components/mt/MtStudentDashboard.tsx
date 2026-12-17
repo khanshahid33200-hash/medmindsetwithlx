@@ -2,178 +2,368 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
-import type { Announcement, PdfResource } from '@/types/database';
+import { PDF_CATEGORIES, type PdfResource } from '@/types/database';
+
+type SidebarTab = 'home' | 'tests' | 'materials' | 'payments' | 'profile';
 
 interface StudentProfile {
   student_id: string;
+  student_code: string;
   email: string;
   full_name: string;
   avatar_url: string | null;
   nickname: string | null;
   phone: string | null;
+  dob: string | null;
+  gender: string | null;
+  state: string | null;
+  city: string | null;
+  created_at: string;
 }
 
-interface DashboardTest {
+interface PurchasedTest {
   id: string;
   slug: string;
   title: string;
-  category: string | null;
-  subject: string | null;
-  description: string | null;
+  category: string;
+  purchase_date: string;
+  purchase_type: 'Single' | 'Bundle';
+  duration_min: number;
+  question_count: number;
+  max_marks: number;
+  status: string;
+}
+
+interface AvailableTest {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  description: string;
   duration_min: number;
   marks_correct: number;
   marks_negative: number;
   price_paise: number;
+  payment_url: string | null;
   question_count: number;
-  owned: boolean;
+  max_marks: number;
 }
 
-interface MyTestRow {
-  id: string;
-  slug: string;
-  title: string;
-  question_count: number;
-  duration_min: number;
-  attempts_count: number;
-  best_score: number | null;
-  official_score: number | null;
-}
-
-interface AttemptHistoryRow {
-  id: string;
+interface RecentPerfRow {
+  attempt_id: string;
   test_id: string;
-  test_title: string;
   test_slug: string;
-  attempt_no: number;
-  status: string;
+  test_title: string;
+  attempt_date: string;
+  marks_obtained: number;
+  max_marks: number;
+  percentage: number;
+  rank: number | null;
+  total_participants: number;
   ranked: boolean;
-  score: number | null;
-  accuracy: number | null;
-  started_at: string;
 }
 
-interface OrderRow {
+interface PaymentRow {
   id: string;
-  test_title: string;
+  transaction_id: string;
+  order_id: string;
+  product_name: string;
+  purchase_type: string;
+  original_amount_paise: number;
+  discount_paise: number;
   amount_paise: number;
+  payment_gateway: string;
+  payment_method: string;
   status: string;
-  payment_method: string | null;
+  raw_status: string;
+  refund_amount_paise: number;
+  refunded_at: string | null;
   created_at: string;
 }
 
 interface DashboardPayload {
   profile: StudentProfile;
+  stats: {
+    availableTestsCount: number;
+    purchasedTestsCount: number;
+    attemptedTestsCount: number;
+    bestRank: number | null;
+  };
+  performance: {
+    totalTestsAttempted: number;
+    avgMarks: number;
+    highestMarks: number;
+    avgPercentage: number;
+    overallAccuracy: number;
+    totalQuestionsAttempted: number;
+    correctAnswers: number;
+    incorrectAnswers: number;
+    unansweredQuestions: number;
+  };
+  recentTestPerformance: RecentPerfRow[];
+  recentActivity: Array<{
+    id: string;
+    type: string;
+    title: string;
+    subtitle: string;
+    timestamp: string;
+  }>;
   activeAttempt: {
     attempt_id: string;
     test_slug: string;
     test_title: string;
     expires_at: string;
   } | null;
-  latestResult: {
-    attempt_id: string;
-    test_slug: string;
-    test_title: string;
-    score: number;
-    accuracy: number;
-    ranked: boolean;
-  } | null;
-  availableTests: DashboardTest[];
-  myTests: MyTestRow[];
-  orders: OrderRow[];
+  purchasedTests: PurchasedTest[];
+  availableTests: AvailableTest[];
+  paymentHistory: PaymentRow[];
 }
 
-type DashTab =
-  | 'home'
-  | 'available'
-  | 'my_tests'
-  | 'attempts'
-  | 'materials'
-  | 'rankings'
-  | 'payments'
-  | 'profile';
-
-const TABS: Array<{ id: DashTab; label: string }> = [
-  { id: 'home', label: 'Home' },
-  { id: 'available', label: 'Available Tests' },
-  { id: 'my_tests', label: 'My Tests' },
-  { id: 'attempts', label: 'My Attempts' },
-  { id: 'materials', label: 'Study Materials' },
-  { id: 'rankings', label: 'Rankings' },
-  { id: 'payments', label: 'Payments' },
-  { id: 'profile', label: 'Profile' },
+const SIDEBAR_ITEMS: Array<{ id: SidebarTab; label: string; shortLabel: string }> = [
+  { id: 'home', label: 'HOME', shortLabel: 'Home' },
+  { id: 'tests', label: 'MY MOCK TESTS', shortLabel: 'Tests' },
+  { id: 'materials', label: 'STUDY MATERIAL', shortLabel: 'PDFs' },
+  { id: 'payments', label: 'PAYMENT HISTORY', shortLabel: 'Payments' },
+  { id: 'profile', label: 'PROFILE', shortLabel: 'Profile' },
 ];
 
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return '—';
+  }
+}
+
+function getDriveDownloadUrl(driveUrl: string): string {
+  const m = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+  return driveUrl;
+}
+
 export function MtStudentDashboard({
-  announcements,
   pdfResources,
+  initialOrderId = '',
 }: {
-  announcements: Announcement[];
   pdfResources: PdfResource[];
+  initialOrderId?: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<DashTab>('home');
+  const [tab, setTab] = useState<SidebarTab>('home');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
   const [loading, setLoading] = useState(true);
-  const [needsLogin, setNeedsLogin] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<DashboardPayload | null>(null);
 
-  // Attempts pagination
-  const [attempts, setAttempts] = useState<AttemptHistoryRow[]>([]);
-  const [attemptsPage, setAttemptsPage] = useState(1);
-  const [attemptsTotal, setAttemptsTotal] = useState(0);
+  // Payment return / Buy Now state
+  const [buyingTestId, setBuyingTestId] = useState<string | null>(null);
+  const [phonePromptTest, setPhonePromptTest] = useState<AvailableTest | null>(null);
+  const [checkoutPhone, setCheckoutPhone] = useState('');
+  const [paymentBanner, setPaymentBanner] = useState<string | null>(null);
+  const [selectedTx, setSelectedTx] = useState<PaymentRow | null>(null);
 
-  // Profile editor
+  // Study material search & filter
+  const [pdfQuery, setPdfQuery] = useState('');
+  const [pdfCategory, setPdfCategory] = useState('all');
+
+  // Profile form
   const [nickname, setNickname] = useState('');
   const [phone, setPhone] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [city, setCity] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const loadDashboard = useCallback(async () => {
+    try {
+      const res = await fetch('/api/mt/student/dashboard');
+      if (res.status === 401) {
+        router.push('/login?next=/dashboard');
+        return;
+      }
+      const json = (await res.json()) as DashboardPayload & { error?: { message: string } };
+      if (!res.ok) {
+        setError(json.error?.message || 'Could not load student dashboard.');
+        return;
+      }
+      setData(json);
+      setNickname(json.profile.nickname || '');
+      setPhone(json.profile.phone || '');
+      setCheckoutPhone(json.profile.phone || '');
+      setDob(json.profile.dob || '');
+      setGender(json.profile.gender || '');
+      setStateName(json.profile.state || '');
+      setCity(json.profile.city || '');
+    } catch {
+      setError('Network error loading dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
   useEffect(() => {
     let active = true;
-    async function load() {
+    async function init() {
       try {
         const res = await fetch('/api/mt/student/dashboard');
         if (!active) return;
         if (res.status === 401) {
-          setNeedsLogin(true);
+          router.push('/login?next=/dashboard');
           return;
         }
-        if (res.ok) {
-          const json = (await res.json()) as DashboardPayload;
-          setData(json);
-          setNickname(json.profile.nickname || '');
-          setPhone(json.profile.phone || '');
+        const json = (await res.json()) as DashboardPayload & { error?: { message: string } };
+        if (!res.ok) {
+          setError(json.error?.message || 'Could not load student dashboard.');
+          return;
         }
+        setData(json);
+        setNickname(json.profile.nickname || '');
+        setPhone(json.profile.phone || '');
+        setCheckoutPhone(json.profile.phone || '');
+        setDob(json.profile.dob || '');
+        setGender(json.profile.gender || '');
+        setStateName(json.profile.state || '');
+        setCity(json.profile.city || '');
+      } catch {
+        if (active) setError('Network error loading dashboard.');
       } finally {
         if (active) setLoading(false);
       }
     }
-    void load();
+    void init();
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
+  // Verify Cashfree return order_id if present (max 6 checks, 3s apart per PRD 9.6)
   useEffect(() => {
-    if (tab !== 'attempts' || needsLogin || !data) return;
+    if (!initialOrderId) return;
     let active = true;
-    async function fetchAttempts() {
-      const res = await fetch(`/api/mt/student/attempts?page=${attemptsPage}`);
-      if (active && res.ok) {
-        const json = (await res.json()) as {
-          attempts: AttemptHistoryRow[];
-          total: number;
-        };
-        setAttempts(json.attempts ?? []);
-        setAttemptsTotal(json.total ?? 0);
+    let checks = 0;
+
+    async function pollOrder() {
+      if (!active) return;
+      checks += 1;
+      setPaymentBanner('Confirming payment with Cashfree...');
+      try {
+        const res = await fetch(
+          `/api/mt/payments/status?order_id=${encodeURIComponent(initialOrderId)}`
+        );
+        const json = (await res.json()) as { status?: string };
+        if (json.status === 'paid') {
+          setPaymentBanner('Payment confirmed! Your mock test is now unlocked under MY MOCK TESTS.');
+          await loadDashboard();
+          return;
+        }
+        if (json.status === 'failed' || json.status === 'expired') {
+          setPaymentBanner(`Payment status: ${json.status}. You can retry from MY MOCK TESTS.`);
+          await loadDashboard();
+          return;
+        }
+      } catch {}
+
+      if (checks < 6 && active) {
+        setTimeout(() => void pollOrder(), 3000);
+      } else if (active) {
+        setPaymentBanner(
+          'Payment is being confirmed. Refresh in a moment or check PAYMENT HISTORY.'
+        );
       }
     }
-    void fetchAttempts();
+
+    void pollOrder();
     return () => {
       active = false;
     };
-  }, [attemptsPage, data, needsLogin, tab]);
+  }, [initialOrderId, loadDashboard]);
+
+  async function handleBuyNow(test: AvailableTest, explicitPhone?: string) {
+    setBuyingTestId(test.id);
+    setError(null);
+    try {
+      const res = await fetch('/api/mt/payments/create', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          test_id: test.id,
+          ...(explicitPhone ? { phone: explicitPhone } : {}),
+        }),
+      });
+      const json = (await res.json()) as {
+        order_id?: string | null;
+        payment_session_id?: string | null;
+        fallback_payment_url?: string | null;
+        error?: { code: string; message: string };
+      };
+
+      if (res.status === 400 && json.error?.code === 'PHONE_REQUIRED') {
+        setPhonePromptTest(test);
+        setBuyingTestId(null);
+        return;
+      }
+
+      if (!res.ok) {
+        setError(json.error?.message || 'Could not initiate payment.');
+        return;
+      }
+
+      setPhonePromptTest(null);
+
+      // If Cashfree PG session ID is returned, open Cashfree JS SDK checkout; else open Payment Form
+      if (json.payment_session_id) {
+        const mode =
+          process.env.NEXT_PUBLIC_CASHFREE_MODE === 'sandbox' ? 'sandbox' : 'production';
+        const win = window as unknown as {
+          Cashfree?: (cfg: { mode: string }) => {
+            checkout: (opts: { paymentSessionId: string; redirectTarget: string }) => void;
+          };
+        };
+
+        if (!win.Cashfree) {
+          await new Promise<void>((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error('SDK load failed'));
+            document.head.appendChild(script);
+          });
+        }
+
+        if (win.Cashfree) {
+          const cf = win.Cashfree({ mode });
+          cf.checkout({
+            paymentSessionId: json.payment_session_id,
+            redirectTarget: '_self',
+          });
+          return;
+        }
+      }
+
+      if (json.fallback_payment_url) {
+        window.open(json.fallback_payment_url, '_blank', 'noopener,noreferrer');
+      }
+    } catch {
+      if (test.payment_url) {
+        window.open(test.payment_url, '_blank', 'noopener,noreferrer');
+      } else {
+        setError('Could not open payment checkout. Please try again.');
+      }
+    } finally {
+      setBuyingTestId(null);
+    }
+  }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -183,446 +373,1014 @@ export function MtStudentDashboard({
       const res = await fetch('/api/mt/student/profile', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ nickname, phone }),
+        body: JSON.stringify({
+          nickname,
+          phone,
+          dob,
+          gender,
+          state: stateName,
+          city,
+        }),
       });
       const json = (await res.json()) as {
         profile?: StudentProfile;
         error?: { message: string };
       };
       if (!res.ok || !json.profile) {
-        setProfileMsg({ ok: false, text: json.error?.message || 'Could not save profile.' });
+        setProfileMsg({ ok: false, text: json.error?.message || 'Could not update profile.' });
         return;
       }
       setData((prev) => (prev ? { ...prev, profile: json.profile! } : prev));
-      setProfileMsg({ ok: true, text: 'Profile updated.' });
+      setProfileMsg({ ok: true, text: 'Profile saved successfully.' });
     } finally {
       setSavingProfile(false);
     }
   }
 
-  async function handleSignOut() {
+  async function handleLogout() {
     const supabase = createBrowserSupabaseClient();
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    if (supabase) await supabase.auth.signOut();
     router.push('/login');
   }
 
+  function downloadReceipt(tx: PaymentRow) {
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${tx.order_id}</title>
+    <style>body{font-family:system-ui,sans-serif;padding:32px;color:#0B1F3A;max-width:600px;margin:auto}
+    h1{font-size:20px;margin-bottom:4px}table{width:100%;border-collapse:collapse;margin-top:20px}
+    td{padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:14px}td:last-child{text-align:right;font-weight:600}</style></head>
+    <body><h1>MED MINDSET WITH LX — Payment Receipt</h1><p>Order ID: ${tx.order_id}</p>
+    <table>
+      <tr><td>Transaction ID</td><td>${tx.transaction_id}</td></tr>
+      <tr><td>Date</td><td>${formatDate(tx.created_at)}</td></tr>
+      <tr><td>Student</td><td>${data?.profile.full_name || ''} (${data?.profile.email || ''})</td></tr>
+      <tr><td>Product</td><td>${tx.product_name} (${tx.purchase_type})</td></tr>
+      <tr><td>Original Amount</td><td>₹${(tx.original_amount_paise / 100).toFixed(2)} INR</td></tr>
+      <tr><td>Discount</td><td>₹${(tx.discount_paise / 100).toFixed(2)} INR</td></tr>
+      <tr><td>Final Amount Paid</td><td>₹${(tx.amount_paise / 100).toFixed(2)} INR</td></tr>
+      <tr><td>Gateway</td><td>${tx.payment_gateway}</td></tr>
+      <tr><td>Status</td><td>${tx.status}</td></tr>
+    </table></body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `receipt-${tx.order_id}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const filteredPdfs = useMemo(() => {
+    const q = pdfQuery.trim().toLowerCase();
+    return pdfResources.filter((pdf) => {
+      const catOk = pdfCategory === 'all' || pdf.category === pdfCategory;
+      const qOk =
+        !q ||
+        pdf.title.toLowerCase().includes(q) ||
+        pdf.description.toLowerCase().includes(q) ||
+        pdf.category.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [pdfCategory, pdfQuery, pdfResources]);
+
+  const firstName = useMemo(() => {
+    const raw = data?.profile.nickname || data?.profile.full_name || 'Student';
+    return raw.trim().split(/\s+/)[0] || 'Student';
+  }, [data]);
+
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#486581]">
-        Loading student dashboard...
+      <div className="min-h-screen bg-[#F4F8FB] p-6 lg:pl-72">
+        <div className="mx-auto max-w-5xl animate-pulse space-y-5 pt-6">
+          <div className="h-10 w-64 rounded-xl bg-slate-200" />
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-24 rounded-2xl bg-slate-200" />
+            ))}
+          </div>
+          <div className="h-56 rounded-2xl bg-slate-200" />
+        </div>
       </div>
     );
   }
 
-  if (needsLogin || !data) {
+  if (!data) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <h2 className="text-xl font-bold text-[#0B1F3A]">Sign in to Open Your Dashboard</h2>
-        <p className="mt-2 text-sm text-[#486581]">
-          Sign in with Google to view your mock tests, resume active exams, check rankings, and
-          manage your profile.
-        </p>
-        <Link
-          href="/login?next=/dashboard"
-          className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-[#0D7A5F] px-6 text-sm font-semibold text-white hover:bg-[#095C47]"
-        >
-          Continue with Google →
-        </Link>
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F8FB] p-4">
+        <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center">
+          <p className="text-sm font-semibold text-rose-800">
+            {error || 'Unable to load dashboard.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            className="mt-4 rounded-full bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Navigation Pills (360px friendly horizontal scroll) */}
-      <div className="-mx-2 flex gap-2 overflow-x-auto px-2 pb-2" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`min-h-[40px] shrink-0 rounded-full px-4 text-xs font-semibold transition-colors ${
-              tab === t.id
-                ? 'bg-[#0B1F3A] text-white'
-                : 'border border-slate-200 bg-white text-[#243B53] hover:bg-slate-50'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* 1. HOME */}
-      {tab === 'home' ? (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold text-[#0D7A5F] uppercase">Welcome back</p>
-                <h2 className="mt-1 text-xl font-bold text-[#0B1F3A] sm:text-2xl">
-                  {data.profile.nickname || data.profile.full_name}
-                </h2>
-                <p className="text-xs text-[#627D98]">{data.profile.email}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTab('available')}
-                  className="min-h-[44px] rounded-full bg-[#0D7A5F] px-5 text-xs font-semibold text-white hover:bg-[#095C47]"
-                >
-                  Browse Mock Tests →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="min-h-[44px] rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-[#486581] hover:bg-slate-50"
-                >
-                  Sign Out
-                </button>
-              </div>
+    <div className="min-h-screen bg-[#F4F8FB] text-[#0B1F3A]">
+      {/* Desktop Fixed Left Sidebar */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-slate-200 lg:bg-white lg:p-5">
+        <div>
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B1F3A] text-xs font-extrabold text-[#E7D4A5]">
+              LX
+            </div>
+            <div>
+              <p className="text-xs font-extrabold tracking-wide text-[#0B1F3A]">
+                MED MINDSET WITH LX
+              </p>
+              <p className="text-[11px] font-medium text-[#0D7A5F]">Student Portal</p>
             </div>
           </div>
 
-          {data.activeAttempt ? (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold text-amber-900 uppercase">Exam in Progress</p>
-                  <p className="mt-1 text-base font-bold text-[#0B1F3A]">
-                    {data.activeAttempt.test_title}
-                  </p>
-                </div>
-                <Link
-                  href={`/mock-tests/exam/${data.activeAttempt.test_slug}`}
-                  className="min-h-[44px] inline-flex items-center rounded-full bg-[#0B1F3A] px-5 text-xs font-semibold text-white"
+          <nav className="mt-5 space-y-1.5" aria-label="Student Sidebar Navigation">
+            {SIDEBAR_ITEMS.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex min-h-[44px] w-full items-center rounded-xl px-4 text-left text-xs font-bold tracking-wide transition-colors ${
+                    active
+                      ? 'bg-[#0D7A5F] text-white'
+                      : 'text-[#243B53] hover:bg-slate-100'
+                  }`}
                 >
-                  Resume Attempt →
-                </Link>
-              </div>
-            </div>
-          ) : null}
-
-          {data.latestResult ? (
-            <div className="rounded-2xl border border-[#BFE3D8] bg-[#EDF7F4] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold text-[#095C47] uppercase">Latest Result</p>
-                  <p className="mt-1 text-base font-bold text-[#0B1F3A]">
-                    {data.latestResult.test_title} — Score: {data.latestResult.score} (
-                    {data.latestResult.accuracy}% accuracy)
-                  </p>
-                </div>
-                <Link
-                  href={`/mock-tests/exam/${data.latestResult.test_slug}/result/${data.latestResult.attempt_id}`}
-                  className="min-h-[40px] inline-flex items-center rounded-full bg-white px-4 text-xs font-semibold text-[#095C47] ring-1 ring-[#BFE3D8]"
-                >
-                  View Scorecard →
-                </Link>
-              </div>
-            </div>
-          ) : null}
-
-          {announcements.length > 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[#0B1F3A]">Latest Announcements</h3>
-                <Link href="/updates" className="text-xs font-semibold text-[#0D7A5F]">
-                  View all →
-                </Link>
-              </div>
-              <div className="mt-3 space-y-2.5">
-                {announcements.slice(0, 3).map((a) => (
-                  <div key={a.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <p className="text-sm font-semibold text-[#0B1F3A]">{a.title}</p>
-                    <p className="mt-0.5 text-xs text-[#486581]">{a.summary}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
         </div>
-      ) : null}
 
-      {/* 2. AVAILABLE TESTS */}
-      {tab === 'available' ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.availableTests.length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#627D98]">
-              No published mock tests available right now.
+        <button
+          type="button"
+          onClick={() => setConfirmLogout(true)}
+          className="min-h-[44px] w-full rounded-xl border border-rose-200 bg-rose-50 px-4 text-left text-xs font-bold text-rose-700 hover:bg-rose-100"
+        >
+          LOGOUT
+        </button>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="pb-24 lg:pb-12 lg:pl-64">
+        {/* Top Personalized Header */}
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur-md sm:px-8">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A] sm:text-3xl">
+                Welcome, {firstName}!
+              </h1>
+              <p className="text-xs font-semibold tracking-wider text-[#0D7A5F] uppercase">
+                MED MINDSET WITH LX
+              </p>
             </div>
-          ) : (
-            data.availableTests.map((t) => (
-              <div
-                key={t.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((p) => !p)}
+                className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0B1F3A] lg:hidden"
               >
-                <div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="rounded-full bg-[#EDF7F4] px-2.5 py-1 font-bold text-[#095C47]">
-                      {t.price_paise === 0
-                        ? 'Free'
-                        : t.owned
-                          ? 'Owned'
-                          : `₹${(t.price_paise / 100).toFixed(0)}`}
-                    </span>
-                    <span className="text-[#627D98]">
-                      {t.question_count} Qs · {t.duration_min} min
-                    </span>
-                  </div>
-                  <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">{t.title}</h3>
-                  {t.description ? (
-                    <p className="mt-1.5 text-xs text-[#486581]">{t.description}</p>
-                  ) : null}
-                </div>
-                <Link
-                  href={`/mock-tests/exam/${t.slug}`}
-                  className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white hover:bg-[#095C47]"
-                >
-                  {t.owned || t.price_paise === 0 ? 'Start / Resume →' : 'View / Buy Test →'}
-                </Link>
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      {/* 3. MY TESTS */}
-      {tab === 'my_tests' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {data.myTests.length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#627D98]">
-              You have not started or purchased any tests yet.
+                Menu
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmLogout(true)}
+                className="hidden min-h-[38px] rounded-full border border-slate-300 px-3.5 text-xs font-semibold text-[#486581] hover:bg-slate-50 sm:inline-flex sm:items-center lg:hidden"
+              >
+                Logout
+              </button>
             </div>
-          ) : (
-            data.myTests.map((t) => (
-              <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="text-base font-bold text-[#0B1F3A]">{t.title}</h3>
-                <p className="mt-1 text-xs text-[#627D98]">
-                  Attempts: <strong>{t.attempts_count}</strong> · Official Score:{' '}
-                  <strong>{t.official_score ?? '—'}</strong> · Best Score:{' '}
-                  <strong>{t.best_score ?? '—'}</strong>
-                </p>
-                <div className="mt-4 flex gap-2">
-                  <Link
-                    href={`/mock-tests/exam/${t.slug}`}
-                    className="min-h-[40px] inline-flex items-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white"
-                  >
-                    Open Test →
-                  </Link>
-                  <Link
-                    href={`/mock-tests/exam/${t.slug}/leaderboard`}
-                    className="min-h-[40px] inline-flex items-center rounded-full border border-slate-300 px-4 text-xs font-semibold text-[#0B1F3A]"
-                  >
-                    Rankings
-                  </Link>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
+          </div>
 
-      {/* 4. MY ATTEMPTS */}
-      {tab === 'attempts' ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-          <h3 className="text-base font-bold text-[#0B1F3A]">Attempt History ({attemptsTotal})</h3>
-          {attempts.length === 0 ? (
-            <p className="mt-4 text-sm text-[#627D98]">No attempts yet.</p>
-          ) : (
-            <div className="mt-4 space-y-3">
-              {attempts.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5"
+          {mobileMenuOpen ? (
+            <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 lg:hidden">
+              {SIDEBAR_ITEMS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTab(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`block min-h-[40px] w-full rounded-lg px-3 text-left text-xs font-bold ${
+                    tab === item.id ? 'bg-[#0D7A5F] text-white' : 'text-[#243B53]'
+                  }`}
                 >
+                  {item.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setConfirmLogout(true);
+                }}
+                className="block min-h-[40px] w-full rounded-lg px-3 text-left text-xs font-bold text-rose-700"
+              >
+                LOGOUT
+              </button>
+            </div>
+          ) : null}
+        </header>
+
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
+          {error ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900">
+              {error}
+            </div>
+          ) : null}
+
+          {paymentBanner ? (
+            <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] px-4 py-3 text-xs font-semibold text-[#095C47]">
+              {paymentBanner}
+            </div>
+          ) : null}
+
+          {/* ============================================================== */}
+          {/* 1. HOME                                                        */}
+          {/* ============================================================== */}
+          {tab === 'home' ? (
+            <div className="space-y-6">
+              {data.activeAttempt ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">
                   <div>
-                    <p className="text-sm font-bold text-[#0B1F3A]">
-                      {a.test_title} (Attempt #{a.attempt_no})
-                    </p>
-                    <p className="text-xs text-[#627D98]">
-                      {a.ranked ? 'Official Ranked' : 'Practice'} · Status: {a.status} · Score:{' '}
-                      <strong>{a.score ?? '—'}</strong>
+                    <p className="text-xs font-bold text-amber-900 uppercase">Exam in Progress</p>
+                    <p className="mt-0.5 text-base font-bold text-[#0B1F3A]">
+                      {data.activeAttempt.test_title}
                     </p>
                   </div>
                   <Link
-                    href={
-                      a.status === 'in_progress'
-                        ? `/mock-tests/exam/${a.test_slug}`
-                        : `/mock-tests/exam/${a.test_slug}/result/${a.id}`
-                    }
-                    className="min-h-[38px] inline-flex items-center rounded-full bg-[#0B1F3A] px-4 text-xs font-semibold text-white"
+                    href={`/mock-tests/exam/${data.activeAttempt.test_slug}`}
+                    className="min-h-[44px] inline-flex items-center rounded-full bg-[#0B1F3A] px-5 text-xs font-semibold text-white"
                   >
-                    {a.status === 'in_progress' ? 'Resume' : 'View Result'}
+                    Resume Test →
                   </Link>
-                </div>
-              ))}
-              {attemptsTotal > 20 ? (
-                <div className="flex justify-between pt-2 text-xs">
-                  <button
-                    type="button"
-                    disabled={attemptsPage <= 1}
-                    onClick={() => setAttemptsPage((p) => Math.max(1, p - 1))}
-                    className="rounded-full border border-slate-300 px-3 py-1.5 disabled:opacity-40"
-                  >
-                    ← Prev
-                  </button>
-                  <button
-                    type="button"
-                    disabled={attemptsPage * 20 >= attemptsTotal}
-                    onClick={() => setAttemptsPage((p) => p + 1)}
-                    className="rounded-full border border-slate-300 px-3 py-1.5 disabled:opacity-40"
-                  >
-                    Next →
-                  </button>
                 </div>
               ) : null}
-            </div>
-          )}
-        </div>
-      ) : null}
 
-      {/* 5. STUDY MATERIALS */}
-      {tab === 'materials' ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[#0B1F3A]">Study PDFs & Classes</h3>
-            <div className="flex gap-2">
-              <Link href="/pdfs" className="text-xs font-semibold text-[#0D7A5F] underline">
-                Full PDF Library
-              </Link>
-              <Link href="/videos" className="text-xs font-semibold text-[#0D7A5F] underline">
-                YouTube Classes
-              </Link>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {pdfResources.slice(0, 9).map((pdf) => (
-              <a
-                key={pdf.id}
-                href={pdf.drive_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl border border-slate-200 bg-white p-4 hover:border-[#0D7A5F]"
-              >
-                <span className="text-[11px] font-semibold text-[#095C47]">{pdf.category}</span>
-                <p className="mt-1 text-sm font-bold text-[#0B1F3A]">{pdf.title}</p>
-              </a>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {/* 6. RANKINGS */}
-      {tab === 'rankings' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {data.availableTests.map((t) => (
-            <div
-              key={t.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"
-            >
-              <div>
-                <p className="text-sm font-bold text-[#0B1F3A]">{t.title}</p>
-                <p className="text-xs text-[#627D98]">{t.question_count} Questions</p>
+              {/* A. Dashboard Statistics */}
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <p className="text-3xl font-extrabold text-[#0B1F3A]">
+                    {data.stats.availableTestsCount}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Available Tests</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <p className="text-3xl font-extrabold text-[#0D7A5F]">
+                    {data.stats.purchasedTestsCount}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Purchased Tests</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <p className="text-3xl font-extrabold text-[#0B1F3A]">
+                    {data.stats.attemptedTestsCount}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Tests Attempted</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <p className="text-3xl font-extrabold text-[#0D7A5F]">
+                    {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Best Rank</p>
+                </div>
               </div>
-              <Link
-                href={`/mock-tests/exam/${t.slug}/leaderboard`}
-                className="min-h-[40px] inline-flex items-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white"
-              >
-                Leaderboard →
-              </Link>
-            </div>
-          ))}
-        </div>
-      ) : null}
 
-      {/* 7. PAYMENTS */}
-      {tab === 'payments' ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h3 className="text-base font-bold text-[#0B1F3A]">Payment History</h3>
-          {data.orders.length === 0 ? (
-            <p className="mt-3 text-sm text-[#627D98]">No payment orders yet.</p>
-          ) : (
-            <div className="mt-4 space-y-2.5">
-              {data.orders.map((o) => (
-                <div
-                  key={o.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-[#0B1F3A]">{o.test_title}</p>
-                    <p className="text-[#627D98]">Order: {o.id}</p>
+              {/* B. Performance Overview */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 className="text-base font-bold text-[#0B1F3A]">Performance Overview</h2>
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Total Attempted</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.totalTestsAttempted}</p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold text-[#0B1F3A]">₹{(o.amount_paise / 100).toFixed(2)}</p>
-                    <p className="uppercase text-[#095C47]">{o.status}</p>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Average Marks</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.avgMarks}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Highest Marks</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.highestMarks}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Avg Percentage</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.avgPercentage}%</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Overall Accuracy</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.overallAccuracy}%</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Qs Attempted</p>
+                    <p className="mt-1 text-lg font-bold">
+                      {data.performance.totalQuestionsAttempted}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 p-3">
+                    <p className="text-[11px] text-emerald-700">Correct Answers</p>
+                    <p className="mt-1 text-lg font-bold text-emerald-900">
+                      {data.performance.correctAnswers}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-rose-50 p-3">
+                    <p className="text-[11px] text-rose-700">Incorrect Answers</p>
+                    <p className="mt-1 text-lg font-bold text-rose-900">
+                      {data.performance.incorrectAnswers}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] text-[#627D98]">Unanswered</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.unansweredQuestions}</p>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : null}
+              </div>
 
-      {/* 8. PROFILE */}
-      {tab === 'profile' ? (
-        <form
-          onSubmit={handleSaveProfile}
-          className="max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
-        >
-          <h3 className="text-base font-bold text-[#0B1F3A]">Student Profile</h3>
-          <p className="text-xs text-[#627D98]">
-            Google Account: {data.profile.full_name} ({data.profile.email})
-          </p>
+              {/* C. Test Performance and Ranking */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 className="text-base font-bold text-[#0B1F3A]">Test Performance &amp; Ranking</h2>
+                {data.recentTestPerformance.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#627D98]">
+                    You haven&apos;t completed any mock tests yet. Visit{' '}
+                    <button
+                      type="button"
+                      onClick={() => setTab('tests')}
+                      className="font-semibold text-[#0D7A5F] underline"
+                    >
+                      MY MOCK TESTS
+                    </button>{' '}
+                    to start.
+                  </p>
+                ) : (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-[11px] font-semibold text-[#627D98] uppercase">
+                          <th className="px-2 py-2.5">Test Name</th>
+                          <th className="px-2 py-2.5">Date</th>
+                          <th className="px-2 py-2.5">Marks</th>
+                          <th className="px-2 py-2.5">%</th>
+                          <th className="px-2 py-2.5">Rank</th>
+                          <th className="px-2 py-2.5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {data.recentTestPerformance.map((row) => (
+                          <tr key={row.attempt_id}>
+                            <td className="px-2 py-3 font-semibold">{row.test_title}</td>
+                            <td className="px-2 py-3 text-[#627D98]">
+                              {formatDate(row.attempt_date)}
+                            </td>
+                            <td className="px-2 py-3 font-semibold">
+                              {row.marks_obtained} / {row.max_marks}
+                            </td>
+                            <td className="px-2 py-3">{row.percentage}%</td>
+                            <td className="px-2 py-3 font-bold text-[#0D7A5F]">
+                              {row.ranked && row.rank
+                                ? `#${row.rank} / ${row.total_participants}`
+                                : 'Practice'}
+                            </td>
+                            <td className="px-2 py-3 text-right">
+                              <Link
+                                href={`/mock-tests/exam/${row.test_slug}/result/${row.attempt_id}`}
+                                className="inline-flex rounded-full bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white"
+                              >
+                                View Result
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
 
-          {profileMsg ? (
-            <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs font-medium ${
-                profileMsg.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'
-              }`}
-            >
-              {profileMsg.text}
+              {/* D. Recent Activity */}
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h2 className="text-base font-bold text-[#0B1F3A]">Recent Activity</h2>
+                  {data.recentActivity.length === 0 ? (
+                    <p className="mt-3 text-sm text-[#627D98]">No recent activity yet.</p>
+                  ) : (
+                    <div className="mt-3 space-y-2.5">
+                      {data.recentActivity.map((act) => (
+                        <div
+                          key={act.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                        >
+                          <div>
+                            <span className="font-bold text-[#0D7A5F] uppercase">{act.type}</span> ·{' '}
+                            <span className="font-semibold text-[#0B1F3A]">{act.title}</span>
+                            <p className="text-[#627D98]">{act.subtitle}</p>
+                          </div>
+                          <span className="shrink-0 text-[11px] text-[#627D98]">
+                            {formatDate(act.timestamp)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-[#0B1F3A]">Recent Study Materials</h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('materials')}
+                      className="text-xs font-semibold text-[#0D7A5F] underline"
+                    >
+                      All PDFs →
+                    </button>
+                  </div>
+                  <div className="mt-3 space-y-2.5">
+                    {pdfResources.slice(0, 4).map((pdf) => (
+                      <a
+                        key={pdf.id}
+                        href={pdf.drive_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs hover:border-[#0D7A5F]"
+                      >
+                        <p className="font-semibold text-[#0B1F3A]">{pdf.title}</p>
+                        <p className="text-[#627D98]">
+                          {pdf.category} · {formatDate(pdf.created_at)}
+                        </p>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           ) : null}
 
-          <div>
-            <label className="block text-xs font-semibold text-[#243B53]">
-              Leaderboard Nickname (Optional)
-            </label>
-            <input
-              type="text"
-              maxLength={40}
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              placeholder="Shown on public leaderboard instead of full name"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          </div>
+          {/* ============================================================== */}
+          {/* 2. MY MOCK TESTS                                               */}
+          {/* ============================================================== */}
+          {tab === 'tests' ? (
+            <div className="space-y-8">
+              {/* A. Purchased Tests */}
+              <section className="space-y-4">
+                <h2 className="text-lg font-bold text-[#0B1F3A]">
+                  Purchased Tests ({data.purchasedTests.length})
+                </h2>
+                {data.purchasedTests.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-[#627D98]">
+                    No purchased mock tests yet. Choose a test from Available Tests below to buy
+                    and unlock.
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {data.purchasedTests.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex flex-col justify-between rounded-2xl border border-[#BFE3D8] bg-white p-5"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="rounded-full bg-[#EDF7F4] px-2.5 py-0.5 font-bold text-[#095C47]">
+                              {t.purchase_type}
+                            </span>
+                            <span className="text-[#627D98]">{t.category}</span>
+                          </div>
+                          <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">{t.title}</h3>
+                          <p className="mt-2 text-xs text-[#486581]">
+                            Purchased: {formatDate(t.purchase_date)} · {t.duration_min} min · Max{' '}
+                            {t.max_marks} marks
+                          </p>
+                        </div>
+                        <Link
+                          href={`/mock-tests/exam/${t.slug}`}
+                          className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white hover:bg-[#095C47]"
+                        >
+                          Attempt Test →
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#243B53]">
-              10-Digit Mobile Number (Required for Paid Checkout)
-            </label>
+              {/* B. Available Tests */}
+              <section className="space-y-4">
+                <h2 className="text-lg font-bold text-[#0B1F3A]">
+                  Available Tests ({data.availableTests.length})
+                </h2>
+                {data.availableTests.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-[#627D98]">
+                    You own all currently published mock tests!
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {data.availableTests.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-[#243B53]">
+                              {t.category}
+                            </span>
+                            <span className="font-extrabold text-[#0D7A5F]">
+                              {t.price_paise === 0
+                                ? '₹0 (Free)'
+                                : `₹${(t.price_paise / 100).toFixed(0)} INR`}
+                            </span>
+                          </div>
+                          <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">{t.title}</h3>
+                          {t.description ? (
+                            <p className="mt-1.5 text-xs text-[#486581]">{t.description}</p>
+                          ) : null}
+                          <p className="mt-2 text-xs text-[#627D98]">
+                            {t.question_count} Qs · {t.duration_min} min · Max {t.max_marks} marks
+                          </p>
+                        </div>
+
+                        {t.price_paise === 0 ? (
+                          <Link
+                            href={`/mock-tests/exam/${t.slug}`}
+                            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white"
+                          >
+                            Attempt Free Test →
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={buyingTestId === t.id}
+                            onClick={() => void handleBuyNow(t)}
+                            className="mt-4 min-h-[44px] w-full rounded-full bg-[#0B1F3A] px-4 text-xs font-semibold text-white hover:bg-[#17355E] disabled:opacity-60"
+                          >
+                            {buyingTestId === t.id
+                              ? 'Opening Cashfree...'
+                              : `Buy Now — ₹${(t.price_paise / 100).toFixed(0)}`}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          ) : null}
+
+          {/* ============================================================== */}
+          {/* 3. STUDY MATERIAL                                              */}
+          {/* ============================================================== */}
+          {tab === 'materials' ? (
+            <div className="space-y-5">
+              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                <input
+                  type="search"
+                  value={pdfQuery}
+                  onChange={(e) => setPdfQuery(e.target.value)}
+                  placeholder="Search study PDFs by title..."
+                  className="w-full rounded-full border border-slate-300 px-4 py-2 text-sm sm:max-w-sm"
+                />
+                <select
+                  value={pdfCategory}
+                  onChange={(e) => setPdfCategory(e.target.value)}
+                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A]"
+                >
+                  <option value="all">All Categories</option>
+                  {PDF_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {filteredPdfs.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#627D98]">
+                  No study PDFs match your search.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredPdfs.map((pdf) => (
+                    <div
+                      key={pdf.id}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="rounded-full bg-[#EDF7F4] px-2.5 py-0.5 font-semibold text-[#095C47]">
+                            {pdf.category}
+                          </span>
+                          <span className="text-[#627D98]">{formatDate(pdf.created_at)}</span>
+                        </div>
+                        <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">📄 {pdf.title}</h3>
+                        {pdf.description ? (
+                          <p className="mt-1.5 text-xs text-[#486581]">{pdf.description}</p>
+                        ) : null}
+                      </div>
+                      <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                        <a
+                          href={pdf.drive_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 rounded-full bg-[#0D7A5F] px-3 py-2 text-center text-xs font-semibold text-white"
+                        >
+                          View PDF
+                        </a>
+                        <a
+                          href={getDriveDownloadUrl(pdf.drive_url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 rounded-full border border-slate-300 px-3 py-2 text-center text-xs font-semibold text-[#0B1F3A]"
+                        >
+                          Download PDF
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* ============================================================== */}
+          {/* 4. PAYMENT HISTORY                                             */}
+          {/* ============================================================== */}
+          {tab === 'payments' ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <h2 className="text-lg font-bold text-[#0B1F3A]">
+                Payment History ({data.paymentHistory.length})
+              </h2>
+              {data.paymentHistory.length === 0 ? (
+                <p className="mt-3 text-sm text-[#627D98]">No transactions found yet.</p>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] font-semibold text-[#627D98] uppercase">
+                        <th className="px-2 py-2.5">Date</th>
+                        <th className="px-2 py-2.5">Product</th>
+                        <th className="px-2 py-2.5">Order ID</th>
+                        <th className="px-2 py-2.5">Final Paid</th>
+                        <th className="px-2 py-2.5">Status</th>
+                        <th className="px-2 py-2.5 text-right">Receipt</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.paymentHistory.map((tx) => (
+                        <tr key={tx.id}>
+                          <td className="px-2 py-3 text-[#627D98]">{formatDate(tx.created_at)}</td>
+                          <td className="px-2 py-3 font-semibold">
+                            {tx.product_name}
+                            <span className="block text-[11px] font-normal text-[#627D98]">
+                              {tx.purchase_type} · {tx.payment_gateway}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3 font-mono text-xs">{tx.order_id}</td>
+                          <td className="px-2 py-3 font-bold">
+                            ₹{(tx.amount_paise / 100).toFixed(2)}
+                          </td>
+                          <td className="px-2 py-3">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                tx.status === 'Successful'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : tx.status === 'Failed'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : tx.status.includes('Refund')
+                                      ? 'bg-purple-100 text-purple-800'
+                                      : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {tx.status}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3 text-right space-x-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTx(tx)}
+                              className="text-xs font-semibold text-[#0D7A5F] underline"
+                            >
+                              Details
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => downloadReceipt(tx)}
+                              className="text-xs font-semibold text-[#0B1F3A] underline"
+                            >
+                              Receipt
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* ============================================================== */}
+          {/* 5. PROFILE                                                     */}
+          {/* ============================================================== */}
+          {tab === 'profile' ? (
+            <form
+              onSubmit={handleSaveProfile}
+              className="max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6"
+            >
+              <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 pb-5">
+                {data.profile.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={data.profile.avatar_url}
+                    alt={data.profile.full_name}
+                    className="h-16 w-16 rounded-full border border-slate-200 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#0B1F3A] text-lg font-bold text-[#E7D4A5]">
+                    {firstName[0]}
+                  </div>
+                )}
+                <div>
+                  <h2 className="text-lg font-bold text-[#0B1F3A]">{data.profile.full_name}</h2>
+                  <p className="text-xs text-[#627D98]">{data.profile.email}</p>
+                  <p className="mt-1 text-xs font-semibold text-[#0D7A5F]">
+                    Student ID: {data.profile.student_code} · Joined{' '}
+                    {formatDate(data.profile.created_at)}
+                  </p>
+                </div>
+              </div>
+
+              {profileMsg ? (
+                <div
+                  className={`rounded-xl px-4 py-2.5 text-xs font-medium ${
+                    profileMsg.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'
+                  }`}
+                >
+                  {profileMsg.text}
+                </div>
+              ) : null}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#243B53]">
+                    Google Email (Read-Only)
+                  </label>
+                  <input
+                    type="email"
+                    readOnly
+                    value={data.profile.email}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-[#627D98]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#243B53]">
+                    Leaderboard Nickname
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#243B53]">
+                    Mobile Number (10 Digits)
+                  </label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="98XXXXXXXX"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#243B53]">
+                    Date of Birth
+                  </label>
+                  <input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#243B53]">Gender</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Select</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                    <option value="Prefer not to say">Prefer not to say</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#243B53]">State</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    placeholder="e.g., Uttar Pradesh"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#243B53]">City</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="e.g., Lucknow"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3 pt-2">
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="min-h-[44px] rounded-full bg-[#0D7A5F] px-6 text-sm font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
+                >
+                  {savingProfile ? 'Saving...' : 'Save Profile'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmLogout(true)}
+                  className="min-h-[44px] rounded-full border border-rose-300 px-5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                >
+                  Logout
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </main>
+      </div>
+
+      {/* Mobile Compact Bottom Navigation */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white lg:hidden"
+        aria-label="Mobile Student Navigation"
+      >
+        {SIDEBAR_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`min-h-[52px] text-[11px] font-bold ${
+              tab === item.id ? 'bg-[#EDF7F4] text-[#0D7A5F]' : 'text-[#486581]'
+            }`}
+          >
+            {item.shortLabel}
+          </button>
+        ))}
+      </nav>
+
+      {/* Phone Prompt Modal for Cashfree Checkout */}
+      {phonePromptTest ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-base font-bold text-[#0B1F3A]">Enter Mobile Number</h3>
+            <p className="mt-1 text-xs text-[#486581]">
+              Cashfree requires a 10-digit Indian mobile number to create your ₹
+              {(phonePromptTest.price_paise / 100).toFixed(0)} checkout order.
+            </p>
             <input
               type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              value={checkoutPhone}
+              onChange={(e) => setCheckoutPhone(e.target.value)}
               placeholder="98XXXXXXXX"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              className="mt-4 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
             />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPhonePromptTest(null)}
+                className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBuyNow(phonePromptTest, checkoutPhone)}
+                className="rounded-full bg-[#0D7A5F] px-5 py-2 text-xs font-semibold text-white"
+              >
+                Continue to Pay
+              </button>
+            </div>
           </div>
+        </div>
+      ) : null}
 
-          <button
-            type="submit"
-            disabled={savingProfile}
-            className="min-h-[44px] rounded-full bg-[#0D7A5F] px-6 text-sm font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
-          >
-            {savingProfile ? 'Saving...' : 'Save Profile'}
-          </button>
-        </form>
+      {/* Transaction Details Modal */}
+      {selectedTx ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-[#0B1F3A]">Transaction Details</h3>
+            <dl className="mt-4 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <dt className="text-[#627D98]">Transaction ID</dt>
+                <dd className="font-mono font-semibold">{selectedTx.transaction_id}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#627D98]">Order ID</dt>
+                <dd className="font-mono font-semibold">{selectedTx.order_id}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#627D98]">Product</dt>
+                <dd className="font-semibold">
+                  {selectedTx.product_name} ({selectedTx.purchase_type})
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#627D98]">Original / Discount / Paid</dt>
+                <dd className="font-semibold">
+                  ₹{(selectedTx.original_amount_paise / 100).toFixed(2)} / ₹
+                  {(selectedTx.discount_paise / 100).toFixed(2)} / ₹
+                  {(selectedTx.amount_paise / 100).toFixed(2)}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#627D98]">Status</dt>
+                <dd className="font-bold">{selectedTx.status}</dd>
+              </div>
+              {selectedTx.refund_amount_paise > 0 ? (
+                <div className="flex justify-between">
+                  <dt className="text-[#627D98]">Refunded</dt>
+                  <dd className="font-semibold">
+                    ₹{(selectedTx.refund_amount_paise / 100).toFixed(2)} (
+                    {formatDate(selectedTx.refunded_at)})
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => downloadReceipt(selectedTx)}
+                className="rounded-full bg-[#0D7A5F] px-4 py-2 text-xs font-semibold text-white"
+              >
+                Download Receipt
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedTx(null)}
+                className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Logout Confirmation Dialog */}
+      {confirmLogout ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-base font-bold text-[#0B1F3A]">Confirm Logout</h3>
+            <p className="mt-1.5 text-sm text-[#486581]">
+              Are you sure you want to sign out of your Student Dashboard?
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmLogout(false)}
+                className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="rounded-full bg-rose-600 px-5 py-2 text-xs font-semibold text-white"
+              >
+                Yes, Logout
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );

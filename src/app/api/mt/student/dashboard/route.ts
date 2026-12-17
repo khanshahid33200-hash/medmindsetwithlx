@@ -1,37 +1,43 @@
 import { NextResponse } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { handleMtRouteError } from '@/lib/mt/errors';
+import { computeCompetitionRanks } from '@/lib/mt/scoring';
 
 export async function GET() {
   try {
     const student = await requireStudent();
     const db = getMtServiceDb();
+    const fallbackCode = `LX-${student.studentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
     const [
-      { data: profile },
+      { data: profileRow },
       { data: tests },
       { data: accessRows },
       { data: attempts },
-      { data: firstResults },
+      { data: allFirstResults },
       { data: orders },
+      { data: verifiedPayments },
     ] = await Promise.all([
       db
         .from('mt_student_profiles')
-        .select('student_id, email, full_name, avatar_url, nickname, phone')
+        .select(
+          'student_id, student_code, email, full_name, avatar_url, nickname, phone, dob, gender, state, city, created_at'
+        )
         .eq('student_id', student.studentId)
         .maybeSingle(),
       db
         .from('mt_tests')
         .select(
-          'id, slug, title, category, subject, description, duration_min, marks_correct, marks_negative, price_paise, status, starts_at, ends_at'
+          'id, slug, title, category, subject, description, duration_min, marks_correct, marks_negative, price_paise, payment_url, status, starts_at, ends_at, created_at'
         )
         .in('status', ['published', 'closed'])
         .order('created_at', { ascending: false })
-        .limit(50),
+        .limit(100),
       db
         .from('mt_access')
-        .select('test_id, granted_at, revoked_at')
-        .eq('student_id', student.studentId),
+        .select('test_id, order_id, access_source, bundle_id, granted_at, revoked_at')
+        .eq('student_id', student.studentId)
+        .order('granted_at', { ascending: false }),
       db
         .from('mt_attempts')
         .select(
@@ -42,45 +48,104 @@ export async function GET() {
         .limit(100),
       db
         .from('mt_first_results')
-        .select('test_id, score')
-        .eq('student_id', student.studentId),
+        .select('student_id, test_id, score')
+        .order('score', { ascending: false }),
       db
         .from('mt_orders')
-        .select('id, test_id, amount_paise, status, payment_method, paid_at, created_at')
+        .select(
+          'id, test_id, amount_paise, original_amount_paise, discount_paise, purchase_type, payment_gateway, payment_method, status, cf_order_id, cf_payment_id, refund_amount_paise, refunded_at, paid_at, created_at'
+        )
         .eq('student_id', student.studentId)
         .order('created_at', { ascending: false })
-        .limit(20),
+        .limit(50),
+      db
+        .from('mt_verified_payments')
+        .select('id, cf_payment_id, cf_order_id, amount_paise, status, paid_at, created_at')
+        .eq('student_id', student.studentId)
+        .order('created_at', { ascending: false })
+        .limit(50),
     ]);
+
+    const profile = profileRow
+      ? { ...profileRow, student_code: profileRow.student_code || fallbackCode }
+      : {
+          student_id: student.studentId,
+          student_code: fallbackCode,
+          email: student.email,
+          full_name: student.fullName,
+          avatar_url: student.avatarUrl,
+          nickname: null,
+          phone: null,
+          dob: null,
+          gender: null,
+          state: null,
+          city: null,
+          created_at: new Date().toISOString(),
+        };
 
     const testIds = (tests ?? []).map((t) => t.id as string);
     const qCounts = new Map<string, number>();
     if (testIds.length > 0) {
-      const { data: qRows } = await db.from('mt_questions').select('test_id').in('test_id', testIds);
+      const { data: qRows } = await db
+        .from('mt_questions')
+        .select('test_id, status')
+        .in('test_id', testIds);
       for (const r of qRows ?? []) {
+        if (r.status === 'dropped') continue;
         const tid = r.test_id as string;
         qCounts.set(tid, (qCounts.get(tid) ?? 0) + 1);
       }
     }
 
-    const ownedSet = new Set(
-      (accessRows ?? []).filter((a) => a.revoked_at === null).map((a) => a.test_id as string)
-    );
-    const officialMap = new Map(
-      (firstResults ?? []).map((r) => [r.test_id as string, Number(r.score)])
-    );
     const testMap = new Map((tests ?? []).map((t) => [t.id as string, t]));
+    const activeAccessList = (accessRows ?? []).filter((a) => a.revoked_at === null);
+    const accessMap = new Map(activeAccessList.map((a) => [a.test_id as string, a]));
 
+    // Purchased Tests (sorted newest purchase first)
+    const purchasedTests = activeAccessList
+      .map((acc) => {
+        const t = testMap.get(acc.test_id as string);
+        if (!t) return null;
+        const qCount = qCounts.get(t.id as string) ?? 0;
+        const maxMarks = Math.round(qCount * Number(t.marks_correct) * 100) / 100;
+        return {
+          id: t.id as string,
+          slug: t.slug as string,
+          title: t.title as string,
+          category: (t.category as string | null) ?? 'Nursing Officer',
+          purchase_date: acc.granted_at as string,
+          purchase_type: acc.access_source === 'bundle' ? ('Bundle' as const) : ('Single' as const),
+          duration_min: Number(t.duration_min),
+          question_count: qCount,
+          max_marks: maxMarks,
+          status: t.status as string,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    // Free tests also count as accessible if price_paise === 0
     const availableTests = (tests ?? [])
-      .filter((t) => t.status === 'published')
-      .map((t) => ({
-        ...t,
-        marks_correct: Number(t.marks_correct),
-        marks_negative: Number(t.marks_negative),
-        question_count: qCounts.get(t.id as string) ?? 0,
-        owned: t.price_paise === 0 || ownedSet.has(t.id as string),
-      }));
+      .filter((t) => t.status === 'published' && !accessMap.has(t.id as string))
+      .map((t) => {
+        const qCount = qCounts.get(t.id as string) ?? 0;
+        const maxMarks = Math.round(qCount * Number(t.marks_correct) * 100) / 100;
+        return {
+          id: t.id as string,
+          slug: t.slug as string,
+          title: t.title as string,
+          category: (t.category as string | null) ?? 'Nursing Officer',
+          description: (t.description as string | null) ?? '',
+          duration_min: Number(t.duration_min),
+          marks_correct: Number(t.marks_correct),
+          marks_negative: Number(t.marks_negative),
+          price_paise: Number(t.price_paise),
+          payment_url: (t.payment_url as string | null) ?? null,
+          question_count: qCount,
+          max_marks: maxMarks,
+        };
+      });
 
-    // Active (in_progress & not expired) attempt for resume banner
+    // Active (in_progress & not expired) attempt
     const nowMs = Date.now();
     const activeAttemptRow = (attempts ?? []).find(
       (a) =>
@@ -98,60 +163,191 @@ export async function GET() {
           }
         : null;
 
-    const latestFinalRow = (attempts ?? []).find((a) => a.status !== 'in_progress');
-    const latestFinalTest = latestFinalRow ? testMap.get(latestFinalRow.test_id as string) : null;
-    const latestResult =
-      latestFinalRow && latestFinalTest
-        ? {
-            attempt_id: latestFinalRow.id as string,
-            test_slug: latestFinalTest.slug as string,
-            test_title: latestFinalTest.title as string,
-            score: Number(latestFinalRow.score ?? 0),
-            accuracy: Number(latestFinalRow.accuracy ?? 0),
-            ranked: Boolean(latestFinalRow.ranked),
-          }
-        : null;
+    // Leaderboard rank lookup per test
+    const ranksByTest = new Map<string, { rank: number | null; total: number }>();
+    const resultsByTest = new Map<string, Array<{ student_id: string; score: number }>>();
+    for (const r of allFirstResults ?? []) {
+      const tid = r.test_id as string;
+      const list = resultsByTest.get(tid) ?? [];
+      list.push({ student_id: r.student_id as string, score: Number(r.score) });
+      resultsByTest.set(tid, list);
+    }
+    for (const [tid, list] of resultsByTest.entries()) {
+      const ranked = computeCompetitionRanks(list);
+      const mine = ranked.find((x) => x.student_id === student.studentId);
+      ranksByTest.set(tid, { rank: mine?.rank ?? null, total: ranked.length });
+    }
 
-    // My Tests summary
-    const myTests = (tests ?? [])
-      .filter((t) => ownedSet.has(t.id as string) || (attempts ?? []).some((a) => a.test_id === t.id))
-      .map((t) => {
-        const testAttempts = (attempts ?? []).filter((a) => a.test_id === t.id);
-        const scores = testAttempts
-          .filter((a) => a.status !== 'in_progress' && a.score !== null)
-          .map((a) => Number(a.score));
-        return {
-          id: t.id as string,
-          slug: t.slug as string,
-          title: t.title as string,
-          question_count: qCounts.get(t.id as string) ?? 0,
-          duration_min: Number(t.duration_min),
-          attempts_count: testAttempts.length,
-          best_score: scores.length > 0 ? Math.max(...scores) : null,
-          official_score: officialMap.get(t.id as string) ?? null,
-        };
-      });
+    const finalizedAttempts = (attempts ?? []).filter((a) => a.status !== 'in_progress');
+    let totalCorrect = 0;
+    let totalWrong = 0;
+    let totalUnattempted = 0;
+    let sumMarks = 0;
+    let highestMarks = finalizedAttempts.length > 0 ? Number(finalizedAttempts[0].score ?? 0) : 0;
+    let sumPct = 0;
 
-    const enrichedOrders = (orders ?? []).map((o) => ({
-      ...o,
-      test_title: (testMap.get(o.test_id as string)?.title as string | undefined) ?? 'Mock Test',
-    }));
+    const recentTestPerformance = finalizedAttempts.slice(0, 10).map((a) => {
+      const t = testMap.get(a.test_id as string);
+      const qCount = t ? (qCounts.get(t.id as string) ?? 0) : 0;
+      const maxMarks = t ? Math.round(qCount * Number(t.marks_correct) * 100) / 100 : 100;
+      const marks = Number(a.score ?? 0);
+      const pct = maxMarks > 0 ? Math.round((marks / maxMarks) * 10000) / 100 : 0;
+      const lb = ranksByTest.get(a.test_id as string);
+
+      return {
+        attempt_id: a.id as string,
+        test_id: a.test_id as string,
+        test_slug: (t?.slug as string) ?? '',
+        test_title: (t?.title as string) ?? 'Mock Test',
+        attempt_date: (a.submitted_at || a.started_at) as string,
+        marks_obtained: marks,
+        max_marks: maxMarks,
+        percentage: pct,
+        rank: a.ranked ? (lb?.rank ?? null) : null,
+        total_participants: lb?.total ?? 0,
+        ranked: Boolean(a.ranked),
+      };
+    });
+
+    for (const a of finalizedAttempts) {
+      const c = Number(a.correct ?? 0);
+      const w = Number(a.wrong ?? 0);
+      const u = Number(a.unattempted ?? 0);
+      const marks = Number(a.score ?? 0);
+      const t = testMap.get(a.test_id as string);
+      const qCount = t ? (qCounts.get(t.id as string) ?? 0) : 0;
+      const maxMarks = t ? Math.round(qCount * Number(t.marks_correct) * 100) / 100 : 100;
+      const pct = maxMarks > 0 ? (marks / maxMarks) * 100 : 0;
+
+      totalCorrect += c;
+      totalWrong += w;
+      totalUnattempted += u;
+      sumMarks += marks;
+      sumPct += pct;
+      if (marks > highestMarks) highestMarks = marks;
+    }
+
+    const attemptedCount = finalizedAttempts.length;
+    const totalQuestionsAttempted = totalCorrect + totalWrong;
+    const overallAccuracy =
+      totalQuestionsAttempted > 0
+        ? Math.round((totalCorrect / totalQuestionsAttempted) * 10000) / 100
+        : 0;
+
+    const myRanks = [...ranksByTest.values()]
+      .map((x) => x.rank)
+      .filter((r): r is number => r !== null);
+    const bestRank = myRanks.length > 0 ? Math.min(...myRanks) : null;
+
+    const stats = {
+      availableTestsCount: availableTests.length,
+      purchasedTestsCount: purchasedTests.length,
+      attemptedTestsCount: attemptedCount,
+      bestRank,
+    };
+
+    const performance = {
+      totalTestsAttempted: attemptedCount,
+      avgMarks: attemptedCount > 0 ? Math.round((sumMarks / attemptedCount) * 100) / 100 : 0,
+      highestMarks: attemptedCount > 0 ? Math.round(highestMarks * 100) / 100 : 0,
+      avgPercentage: attemptedCount > 0 ? Math.round((sumPct / attemptedCount) * 100) / 100 : 0,
+      overallAccuracy,
+      totalQuestionsAttempted,
+      correctAnswers: totalCorrect,
+      incorrectAnswers: totalWrong,
+      unansweredQuestions: totalUnattempted,
+    };
+
+    // Complete Payment History (all statuses)
+    const orderRows = (orders ?? []).map((o) => {
+      const t = testMap.get(o.test_id as string);
+      const statusMap: Record<string, string> = {
+        paid: 'Successful',
+        failed: 'Failed',
+        pending: 'Pending',
+        created: 'Pending',
+        expired: 'Pending',
+        refunded: 'Refunded',
+        partially_refunded: 'Partially refunded',
+      };
+      return {
+        id: o.id as string,
+        transaction_id: (o.cf_payment_id as string | null) || (o.cf_order_id as string | null) || (o.id as string),
+        order_id: o.id as string,
+        product_name: (t?.title as string) ?? 'Mock Test',
+        purchase_type: o.purchase_type === 'bundle' ? 'Bundle' : 'Single Test',
+        original_amount_paise: Number(o.original_amount_paise ?? o.amount_paise),
+        discount_paise: Number(o.discount_paise ?? 0),
+        amount_paise: Number(o.amount_paise),
+        payment_gateway: (o.payment_gateway as string) || 'Cashfree',
+        payment_method: (o.payment_method as string | null) ?? 'UPI / Card',
+        status: statusMap[String(o.status)] || String(o.status),
+        raw_status: String(o.status),
+        refund_amount_paise: Number(o.refund_amount_paise ?? 0),
+        refunded_at: (o.refunded_at as string | null) ?? null,
+        created_at: (o.paid_at || o.created_at) as string,
+      };
+    });
+
+    const verifiedRows = (verifiedPayments ?? [])
+      .filter((vp) => !orderRows.some((o) => o.transaction_id === vp.cf_payment_id))
+      .map((vp) => ({
+        id: vp.id as string,
+        transaction_id: vp.cf_payment_id as string,
+        order_id: (vp.cf_order_id as string | null) || (vp.cf_payment_id as string),
+        product_name: 'Mock Test Pass (Cashfree Form)',
+        purchase_type: 'Single Test',
+        original_amount_paise: Number(vp.amount_paise),
+        discount_paise: 0,
+        amount_paise: Number(vp.amount_paise),
+        payment_gateway: 'Cashfree',
+        payment_method: 'Cashfree Payment Form',
+        status: vp.status === 'refunded' ? 'Refunded' : 'Successful',
+        raw_status: vp.status as string,
+        refund_amount_paise: 0,
+        refunded_at: null,
+        created_at: (vp.paid_at || vp.created_at) as string,
+      }));
+
+    const paymentHistory = [...orderRows, ...verifiedRows].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    const recentActivity = [
+      ...purchasedTests.slice(0, 3).map((p) => ({
+        id: `pur-${p.id}`,
+        type: 'Purchased',
+        title: p.title,
+        subtitle: `${p.purchase_type} Test Unlocked`,
+        timestamp: p.purchase_date,
+      })),
+      ...recentTestPerformance.slice(0, 3).map((a) => ({
+        id: `att-${a.attempt_id}`,
+        type: 'Attempted',
+        title: a.test_title,
+        subtitle: `Score: ${a.marks_obtained}/${a.max_marks} (${a.percentage}%)`,
+        timestamp: a.attempt_date,
+      })),
+      ...paymentHistory.slice(0, 3).map((pay) => ({
+        id: `pay-${pay.id}`,
+        type: 'Payment',
+        title: `${pay.product_name} — ₹${(pay.amount_paise / 100).toFixed(0)}`,
+        subtitle: `Status: ${pay.status}`,
+        timestamp: pay.created_at,
+      })),
+    ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
     return NextResponse.json(
       {
-        profile: profile ?? {
-          student_id: student.studentId,
-          email: student.email,
-          full_name: student.fullName,
-          avatar_url: student.avatarUrl,
-          nickname: null,
-          phone: null,
-        },
+        profile,
+        stats,
+        performance,
+        recentTestPerformance,
+        recentActivity: recentActivity.slice(0, 8),
         activeAttempt,
-        latestResult,
+        purchasedTests,
         availableTests,
-        myTests,
-        orders: enrichedOrders,
+        paymentHistory,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );

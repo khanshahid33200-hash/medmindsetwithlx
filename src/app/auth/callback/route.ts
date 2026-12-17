@@ -20,10 +20,25 @@ export async function GET(request: NextRequest) {
             meta.full_name || meta.name || user.email?.split('@')[0] || 'Student'
           ).trim();
           const avatarUrl = typeof meta.avatar_url === 'string' ? meta.avatar_url : null;
+          const studentCode = `LX-${user.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
-          await serviceDb
+          const { error: upsertErr } = await serviceDb
             .from('mt_student_profiles')
             .upsert(
+              {
+                student_id: user.id,
+                email: user.email ?? '',
+                full_name: fullName,
+                avatar_url: avatarUrl,
+                student_code: studentCode,
+                consent_accepted_at: new Date().toISOString(),
+              },
+              { onConflict: 'student_id', ignoreDuplicates: false }
+            );
+
+          // Fallback if 013 (student_code) hasn't been applied yet
+          if (upsertErr) {
+            await serviceDb.from('mt_student_profiles').upsert(
               {
                 student_id: user.id,
                 email: user.email ?? '',
@@ -33,6 +48,7 @@ export async function GET(request: NextRequest) {
               },
               { onConflict: 'student_id', ignoreDuplicates: false }
             );
+          }
         }
       }
     }
