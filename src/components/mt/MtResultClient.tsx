@@ -249,11 +249,15 @@ export function MtResultClient({ slug, attemptId }: { slug: string; attemptId: s
                       );
                     })}
                   </div>
-                  {item.explanation ? (
-                    <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-[#243B53]">
-                      <strong>Explanation:</strong> {item.explanation}
+                  <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs leading-relaxed text-[#0B1F3A]">
+                    <p className="font-bold text-sky-900">Rationale &amp; Basics:</p>
+                    <p className="mt-1 text-[#243B53]">
+                      {item.explanation ||
+                        `Correct option is ${item.correct_option.toUpperCase()}: ${
+                          item.options.find((o) => o.id === item.correct_option)?.text ?? ''
+                        }`}
                     </p>
-                  ) : null}
+                  </div>
                 </div>
               );
             })}
