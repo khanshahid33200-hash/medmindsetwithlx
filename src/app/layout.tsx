@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, Source_Serif_4 } from 'next/font/google';
 import { getWebsiteSettings } from '@/lib/data';
 import { getSiteUrl } from '@/lib/env';
+import WhatsAppSupportButton from '@/components/WhatsAppSupportButton';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -20,11 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getWebsiteSettings();
   const siteUrl = getSiteUrl();
 
-  const adsenseId = (process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID || '').trim();
-
   return {
     metadataBase: new URL(siteUrl),
-    other: adsenseId ? { 'google-adsense-account': adsenseId } : undefined,
     title: {
       default: settings.seo_title,
       template: `%s | ${settings.site_name}`,
@@ -72,7 +70,10 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
       className={`${plusJakarta.variable} ${sourceSerif.variable}`}
     >
-      <body className="min-h-screen bg-white text-[#0B1F3A] antialiased">{children}</body>
+      <body className="min-h-screen bg-white text-[#0B1F3A] antialiased">
+        {children}
+        <WhatsAppSupportButton />
+      </body>
     </html>
   );
 }

@@ -1282,6 +1282,17 @@ export function MtExamEngine({ slug }: { slug: string }) {
               {checkingPayment ? 'Checking...' : "I've Paid — Verify & Start"}
             </button>
           </div>
+          <p className="text-xs leading-relaxed text-amber-950">
+            <strong>Amount deducted but test not activated?</strong> Please make a new payment to unlock immediately — the deducted amount will be refunded.{' '}
+            <a
+              href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20my%20amount%20was%20deducted%20but%20test%20is%20not%20activated."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#0D7A5F] underline"
+            >
+              Contact WhatsApp Support (+91 9587867559)
+            </a>
+          </p>
         </div>
       ) : (
         <div className="mt-6 space-y-4">

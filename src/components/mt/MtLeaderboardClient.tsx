@@ -19,7 +19,6 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
   const [myRank, setMyRank] = useState<{ rank: number | null; score: number | null; total: number } | null>(
     null
   );
-  const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +59,7 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
     async function loadBoard() {
       try {
         const [lbRes, mrRes] = await Promise.all([
-          fetch(`/api/mt/tests/${testId}/leaderboard?page=${page}`),
+          fetch(`/api/mt/tests/${testId}/leaderboard?page=1`),
           fetch(`/api/mt/tests/${testId}/my-rank`),
         ]);
         if (!active) return;
@@ -96,9 +95,9 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
     return () => {
       active = false;
     };
-  }, [page, testId]);
+  }, [testId]);
 
-  const totalPages = Math.max(1, Math.ceil(total / 50));
+  const topTen = entries.slice(0, 10);
 
   return (
     <div className="space-y-6">
@@ -106,21 +105,33 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
         <div>
           <h1 className="text-2xl font-bold text-[#0B1F3A]">{title} — Leaderboard</h1>
           <p className="text-xs text-[#627D98]">
-            Official first-attempt competition ranking ({total} students)
+            Your Official Rank + Top 10 Ranks ({total} participants)
           </p>
         </div>
-        <Link
-          href={`/mock-tests/exam/${slug}`}
-          className="min-h-[40px] inline-flex items-center rounded-full bg-[#0D7A5F] px-5 text-xs font-semibold text-white"
-        >
-          Open Test →
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/dashboard"
+            className="min-h-[40px] inline-flex items-center rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+          >
+            ← Dashboard
+          </Link>
+          <Link
+            href={`/mock-tests/exam/${slug}`}
+            className="min-h-[40px] inline-flex items-center rounded-full bg-[#0D7A5F] px-5 text-xs font-semibold text-white"
+          >
+            Open Test →
+          </Link>
+        </div>
       </div>
 
       {myRank?.rank ? (
         <div className="rounded-2xl border border-[#BFE3D8] bg-[#EDF7F4] p-4 text-sm text-[#0B1F3A]">
           Your Official Rank: <strong className="text-lg text-[#095C47]">#{myRank.rank}</strong> of{' '}
           {myRank.total} (Score: <strong>{myRank.score}</strong>)
+        </div>
+      ) : !loading && !error ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-[#627D98]">
+          Your Official Rank: Not ranked yet (submit your 1st attempt to appear on the official rank list).
         </div>
       ) : null}
 
@@ -132,12 +143,13 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#486581]">
           Loading leaderboard...
         </div>
-      ) : entries.length === 0 ? (
+      ) : topTen.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#627D98]">
           No official ranked attempts yet.
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+          <h2 className="mb-3 text-sm font-bold text-[#0B1F3A]">Top 10 Ranks</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -150,7 +162,7 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {entries.map((row, idx) => (
+                {topTen.map((row, idx) => (
                   <tr key={`${row.rank}-${idx}`} className="hover:bg-slate-50">
                     <td className="px-3 py-3 font-bold text-[#0B1F3A]">#{row.rank}</td>
                     <td className="px-3 py-3 font-semibold text-[#0B1F3A]">{row.display_name}</td>
@@ -162,30 +174,6 @@ export function MtLeaderboardClient({ slug }: { slug: string }) {
               </tbody>
             </table>
           </div>
-
-          {totalPages > 1 ? (
-            <div className="mt-4 flex items-center justify-between text-xs">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-full border border-slate-300 px-4 py-1.5 font-semibold disabled:opacity-40"
-              >
-                ← Previous
-              </button>
-              <span className="text-[#627D98]">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-full border border-slate-300 px-4 py-1.5 font-semibold disabled:opacity-40"
-              >
-                Next →
-              </button>
-            </div>
-          ) : null}
         </div>
       )}
     </div>

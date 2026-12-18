@@ -612,7 +612,18 @@ export function MtStudentDashboard({
 
           {paymentBanner ? (
             <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] px-4 py-3 text-xs font-semibold text-[#095C47]">
-              {paymentBanner}
+              <p>{paymentBanner}</p>
+              <p className="mt-1 font-medium text-[#243B53]">
+                If your amount was deducted but the test is not activated, please make a new payment to unlock immediately — any extra deducted amount will be refunded.{' '}
+                <a
+                  href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20my%20amount%20was%20deducted%20but%20test%20is%20not%20activated."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#0D7A5F] underline"
+                >
+                  Contact WhatsApp Support (+91 9587867559)
+                </a>
+              </p>
             </div>
           ) : null}
 
@@ -760,12 +771,20 @@ export function MtStudentDashboard({
                                 : 'Practice'}
                             </td>
                             <td className="px-2 py-3 text-right">
-                              <Link
-                                href={`/mock-tests/exam/${row.test_slug}/result/${row.attempt_id}`}
-                                className="inline-flex rounded-full bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white"
-                              >
-                                View Result
-                              </Link>
+                              <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                <Link
+                                  href={`/mock-tests/exam/${row.test_slug}/result/${row.attempt_id}`}
+                                  className="inline-flex rounded-full bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white"
+                                >
+                                  View Result
+                                </Link>
+                                <Link
+                                  href={`/mock-tests/exam/${row.test_slug}/leaderboard`}
+                                  className="inline-flex rounded-full border border-[#0D7A5F] bg-[#EDF7F4] px-3 py-1.5 text-xs font-semibold text-[#095C47] hover:bg-[#D1FAE5]"
+                                >
+                                  Leaderboard
+                                </Link>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -838,7 +857,20 @@ export function MtStudentDashboard({
           {/* 2. MY MOCK TESTS                                               */}
           {/* ============================================================== */}
           {tab === 'tests' ? (
-            <MtTestCatalog
+            <div className="space-y-4">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                <span className="font-bold">Payment Help:</span> If your amount was deducted but the test is not activated,{' '}
+                <span className="font-semibold">please make a new payment</span> to unlock immediately — the deducted amount will be refunded. Need help?{' '}
+                <a
+                  href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20my%20amount%20was%20deducted%20but%20test%20is%20not%20activated."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#0D7A5F] underline"
+                >
+                  WhatsApp Support (+91 9587867559)
+                </a>
+              </div>
+              <MtTestCatalog
               items={[
                 ...data.purchasedTests.map(
                   (t): MtCatalogItem => ({
@@ -886,6 +918,7 @@ export function MtStudentDashboard({
               }}
               emptyMessage="No mock tests match your search or filter."
             />
+            </div>
           ) : null}
 
           {/* ============================================================== */}
