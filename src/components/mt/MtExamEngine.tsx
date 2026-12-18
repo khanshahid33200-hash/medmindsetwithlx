@@ -115,6 +115,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
   const [paletteOpenMobile, setPaletteOpenMobile] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [timeUpNotice, setTimeUpNotice] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [privacyShield, setPrivacyShield] = useState(false);
@@ -132,6 +133,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
   const attemptIdRef = useRef<string | null>(null);
   const syncDirtyRef = useRef<((keepalive?: boolean) => Promise<void>) | null>(null);
   const startOrResumeRef = useRef<(() => Promise<void>) | null>(null);
+  const backupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     responsesRef.current = responses;
@@ -190,20 +192,23 @@ export function MtExamEngine({ slug }: { slug: string }) {
   }, [slug]);
 
   const writeLocalBackup = useCallback((aid: string, resp: ResponsesMap, idx: number) => {
-    const deviceId = getOrCreateDeviceId();
-    void saveExamCheckpointIdb({
-      attempt_id: aid,
-      device_id: deviceId,
-      responses: resp,
-      current_index: idx,
-      savedAt: Date.now(),
-    });
-    try {
-      localStorage.setItem(
-        `mt_backup_${aid}`,
-        JSON.stringify({ responses: resp, current_index: idx, savedAt: Date.now() })
-      );
-    } catch {}
+    if (backupTimerRef.current) clearTimeout(backupTimerRef.current);
+    backupTimerRef.current = setTimeout(() => {
+      const deviceId = getOrCreateDeviceId();
+      void saveExamCheckpointIdb({
+        attempt_id: aid,
+        device_id: deviceId,
+        responses: resp,
+        current_index: idx,
+        savedAt: Date.now(),
+      });
+      try {
+        localStorage.setItem(
+          `mt_backup_${aid}`,
+          JSON.stringify({ responses: resp, current_index: idx, savedAt: Date.now() })
+        );
+      } catch {}
+    }, 800);
   }, []);
 
   const syncDirty = useCallback(
@@ -275,7 +280,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
     async (isAuto = false) => {
       const aid = attemptIdRef.current;
       if (!aid || submitting) return;
-      setConfirmSubmit(false);
+      setSubmitError(null);
       setSubmitting(true);
       if (isAuto) setTimeUpNotice(true);
 
@@ -295,18 +300,29 @@ export function MtExamEngine({ slug }: { slug: string }) {
           }),
         });
         if (res.ok) {
+          if (backupTimerRef.current) clearTimeout(backupTimerRef.current);
           void deleteExamCheckpointIdb(aid);
           try {
             localStorage.removeItem(`mt_backup_${aid}`);
           } catch {}
+          setConfirmSubmit(false);
           router.push(`/mock-tests/exam/${encodeURIComponent(slug)}/result/${aid}`);
         } else {
+          let errMsg = 'Could not submit right now. Please click Confirm Submit again.';
+          try {
+            const errJson = (await res.json()) as { error?: { message?: string } };
+            if (errJson.error?.message) errMsg = errJson.error.message;
+          } catch {}
           setSubmitting(false);
-          setLoadError('Could not submit right now. Please click Submit again.');
+          setTimeUpNotice(false);
+          setConfirmSubmit(true);
+          setSubmitError(errMsg);
         }
       } catch {
         setSubmitting(false);
-        setLoadError('Network error submitting. Please retry.');
+        setTimeUpNotice(false);
+        setConfirmSubmit(true);
+        setSubmitError('Network error while submitting. Please check connection and retry.');
       }
     },
     [router, slug, submitting]
@@ -597,6 +613,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
       );
       setAttemptId(startJson.attempt_id);
       lastSyncMsRef.current = Date.now();
+      router.prefetch(`/mock-tests/exam/${encodeURIComponent(slug)}/result/${startJson.attempt_id}`);
     } catch {
       setLoadError('Network error starting mock test.');
     } finally {
@@ -827,6 +844,41 @@ export function MtExamEngine({ slug }: { slug: string }) {
                 </div>
               </div>
 
+              {/* Segment Switcher Bar (e.g., Nursing <-> Non-Nursing) */}
+              {subjectGroups.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-[#F8FAFC] px-4 py-2 sm:px-6">
+                  <span className="text-[11px] font-bold tracking-wide text-[#6B7280] uppercase">
+                    Sections:
+                  </span>
+                  {subjectGroups.map((group) => {
+                    const isActiveSection = group.subject === subjectLabel;
+                    const firstIdx = group.items[0]?.idx ?? 0;
+                    const answeredInSec = group.items.filter((it) => Boolean(responses[it.id]?.o)).length;
+                    return (
+                      <button
+                        key={group.subject}
+                        type="button"
+                        onClick={() => navigateTo(firstIdx)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors ${
+                          isActiveSection
+                            ? 'bg-[#1D63B8] text-white shadow-2xs'
+                            : 'border border-slate-300 bg-white text-[#1F2937] hover:bg-slate-100'
+                        }`}
+                      >
+                        <span>{group.subject}</span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                            isActiveSection ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {answeredInSec}/{group.items.length}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               {/* Question Body */}
               <div
                 className={`relative p-4 sm:p-8 ${test.light_deterrents ? 'select-none' : ''}`}
@@ -1055,12 +1107,21 @@ export function MtExamEngine({ slug }: { slug: string }) {
                 <strong>{counts.unanswered}</strong> · Marked for review:{' '}
                 <strong>{counts.marked}</strong>
               </p>
+              {submitError ? (
+                <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+                  {submitError}
+                </div>
+              ) : null}
               {!timeUpNotice ? (
                 <div className="mt-6 flex justify-end gap-3">
                   <button
                     type="button"
-                    onClick={() => setConfirmSubmit(false)}
-                    className="min-h-[44px] rounded-full border border-slate-300 px-4 text-sm font-semibold text-[#486581]"
+                    disabled={submitting}
+                    onClick={() => {
+                      setConfirmSubmit(false);
+                      setSubmitError(null);
+                    }}
+                    className="min-h-[44px] rounded-full border border-slate-300 px-4 text-sm font-semibold text-[#486581] disabled:opacity-50"
                   >
                     Back to Exam
                   </button>
@@ -1068,9 +1129,9 @@ export function MtExamEngine({ slug }: { slug: string }) {
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleSubmit(false)}
-                    className="min-h-[44px] rounded-full bg-[#15803D] px-5 text-sm font-semibold text-white"
+                    className="min-h-[44px] rounded-full bg-[#15803D] px-5 text-sm font-semibold text-white disabled:opacity-60"
                   >
-                    {submitting ? 'Submitting...' : 'Confirm Submit'}
+                    {submitting ? 'Submitting...' : submitError ? 'Retry Submit' : 'Confirm Submit'}
                   </button>
                 </div>
               ) : null}

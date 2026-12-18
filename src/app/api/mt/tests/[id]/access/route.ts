@@ -26,11 +26,6 @@ export async function GET(
       throw new MtApiError('NOT_FOUND', 'Mock test not found.', 404);
     }
 
-    // Lazy finalize expired attempts only while test is still published
-    if (test.status === 'published') {
-      await db.rpc('mt_finalize_expired', { p_test_id: testId });
-    }
-
     const [{ data: accessRow }, { data: activeAttempt }, { count: attemptsCount }] =
       await Promise.all([
         db

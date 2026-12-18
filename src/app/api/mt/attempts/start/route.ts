@@ -24,7 +24,9 @@ function shuffleArray<T>(items: T[]): T[] {
 export async function POST(request: NextRequest) {
   try {
     const student = await requireStudent();
-    await checkMtRateLimit(`start:${student.studentId}`, 60, MT_RATE_LIMITS.attemptStart);
+    await checkMtRateLimit(`start:${student.studentId}`, 60, MT_RATE_LIMITS.attemptStart, {
+      skipDb: true,
+    });
 
     const body = startSchema.parse(await request.json());
     const db = getMtServiceDb();

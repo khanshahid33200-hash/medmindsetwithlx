@@ -26,7 +26,9 @@ export async function POST(
 ) {
   try {
     const student = await requireStudent();
-    await checkMtRateLimit(`submit:${student.studentId}`, 60, MT_RATE_LIMITS.attemptSubmit);
+    await checkMtRateLimit(`submit:${student.studentId}`, 60, MT_RATE_LIMITS.attemptSubmit, {
+      skipDb: true,
+    });
 
     const { id: attemptId } = await context.params;
     const raw = await request.text();
