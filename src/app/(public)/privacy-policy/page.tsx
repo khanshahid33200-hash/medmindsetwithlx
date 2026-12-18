@@ -41,6 +41,37 @@ export default async function PrivacyPolicyPage() {
               </p>
             </section>
           ))}
+
+          <section className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] p-6">
+            <h2 className="text-lg font-bold text-[#0B1F3A]">
+              Google AdSense &amp; Third-Party Advertising Disclosure
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#486581] sm:text-base">
+              Third-party vendors, including Google, use cookies to serve ads based on a user&apos;s
+              prior visits to this website or other websites. Google&apos;s use of advertising
+              cookies enables it and its partners to serve ads to users based on their visit to this
+              site and/or other sites on the Internet. Users may opt out of personalized advertising
+              by visiting{' '}
+              <a
+                href="https://adssettings.google.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0D7A5F] underline"
+              >
+                Google Ads Settings
+              </a>{' '}
+              or{' '}
+              <a
+                href="https://www.aboutads.info/choices/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0D7A5F] underline"
+              >
+                YourAdChoices
+              </a>
+              .
+            </p>
+          </section>
         </div>
       </article>
     </>

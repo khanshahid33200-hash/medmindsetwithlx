@@ -204,8 +204,8 @@ export const DEFAULT_PRIVACY_POLICY: LegalDocumentContent = {
       body: 'Study materials open via Google Drive links, and community channels link to YouTube, WhatsApp, and Instagram. When you navigate to external platforms, their respective privacy policies and terms govern your interaction.',
     },
     {
-      title: '4. Cookies & Authentication',
-      body: 'Public pages do not run invasive tracking or advertising cookies. Essential session cookies are used exclusively on the administrator portal for secure authentication.',
+      title: '4. Cookies, Google AdSense & Authentication',
+      body: 'Essential session cookies are used for secure student and administrator authentication. We also partner with third-party vendors, including Google AdSense, which use cookies (such as the DoubleClick/DART cookie) to serve ads based on your prior visits to this or other websites. You may opt out of personalized advertising by visiting Google Ads Settings (https://adssettings.google.com) or www.aboutads.info/choices/.',
     },
     {
       title: '5. Data Retention & Contact',

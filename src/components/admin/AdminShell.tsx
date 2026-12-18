@@ -20,6 +20,7 @@ const ADMIN_NAV = [
   { href: '/mrshahidbabu/videos', label: 'YouTube Videos' },
   { href: '/mrshahidbabu/pdfs', label: 'PDF Resources' },
   { href: '/mrshahidbabu/mock-tests', label: 'Mock Test Management' },
+  { href: '/mrshahidbabu/students', label: 'Registered Students' },
   { href: '/mrshahidbabu/test-series', label: 'Test Series' },
   { href: '/mrshahidbabu/announcements', label: 'Updates' },
   { href: '/mrshahidbabu/categories', label: 'Categories' },

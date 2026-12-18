@@ -20,8 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getWebsiteSettings();
   const siteUrl = getSiteUrl();
 
+  const adsenseId = (process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID || '').trim();
+
   return {
     metadataBase: new URL(siteUrl),
+    other: adsenseId ? { 'google-adsense-account': adsenseId } : undefined,
     title: {
       default: settings.seo_title,
       template: `%s | ${settings.site_name}`,

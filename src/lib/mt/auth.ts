@@ -29,6 +29,15 @@ export async function requireStudent(): Promise<VerifiedStudentSession> {
     throw new MtApiError('UNAUTHORIZED', 'Please sign in with Google to continue.', 401);
   }
 
+  const bannedUntil = (user as { banned_until?: string | null }).banned_until;
+  if (bannedUntil && new Date(bannedUntil).getTime() > Date.now()) {
+    throw new MtApiError(
+      'ACCOUNT_BLOCKED',
+      'Your account has been blocked by the administrator.',
+      403
+    );
+  }
+
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const fullName =
     String(meta.full_name || meta.name || user.email?.split('@')[0] || 'Student').trim();
