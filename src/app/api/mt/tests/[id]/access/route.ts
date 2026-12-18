@@ -26,7 +26,7 @@ export async function GET(
       throw new MtApiError('NOT_FOUND', 'Mock test not found.', 404);
     }
 
-    const [{ data: accessRow }, { data: activeAttempt }, { count: attemptsCount }] =
+    const [{ data: accessRow }, { data: activeAttempt }, { count: attemptsCount }, { data: profile }] =
       await Promise.all([
         db
           .from('mt_access')
@@ -40,12 +40,18 @@ export async function GET(
           .eq('student_id', student.studentId)
           .eq('test_id', testId)
           .eq('status', 'in_progress')
+          .gt('expires_at', new Date().toISOString())
           .maybeSingle(),
         db
           .from('mt_attempts')
           .select('id', { count: 'exact', head: true })
           .eq('student_id', student.studentId)
           .eq('test_id', testId),
+        db
+          .from('mt_student_profiles')
+          .select('full_name, phone, city')
+          .eq('student_id', student.studentId)
+          .maybeSingle(),
       ]);
 
     let owned =
@@ -81,12 +87,6 @@ export async function GET(
 
     // 2. Also check verified Cashfree Payment Form records by student email/phone
     if (!owned && test.price_paise > 0) {
-      const { data: profile } = await db
-        .from('mt_student_profiles')
-        .select('phone')
-        .eq('student_id', student.studentId)
-        .maybeSingle();
-
       const emailLower = student.email.trim().toLowerCase();
       const phone = (profile?.phone as string | null) ?? null;
 
@@ -132,6 +132,8 @@ export async function GET(
       server_time: new Date().toISOString(),
       attempts_count: attemptsCount ?? 0,
       student_label: studentLabel,
+      student_name: (profile?.full_name as string | null) || student.fullName || '',
+      student_city: (profile?.city as string | null) || '',
     });
   } catch (err) {
     return handleMtRouteError(err);

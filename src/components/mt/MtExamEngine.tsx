@@ -40,6 +40,8 @@ interface MtAccessInfo {
   server_time: string;
   attempts_count: number;
   student_label?: string;
+  student_name?: string;
+  student_city?: string;
 }
 
 interface PaperQuestion {
@@ -97,6 +99,9 @@ export function MtExamEngine({ slug }: { slug: string }) {
 
   // Lobby state
   const [agreed, setAgreed] = useState(false);
+  const [studentName, setStudentName] = useState('');
+  const [studentCity, setStudentCity] = useState('');
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [deviceMismatch, setDeviceMismatch] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
@@ -178,6 +183,8 @@ export function MtExamEngine({ slug }: { slug: string }) {
           setLoadError(accJson.error?.message || 'Could not verify test access.');
         } else {
           setAccess(accJson);
+          if (accJson.student_name) setStudentName(accJson.student_name);
+          if (accJson.student_city) setStudentCity(accJson.student_city);
         }
       } catch {
         if (active) setLoadError('Network error loading mock test.');
@@ -511,6 +518,29 @@ export function MtExamEngine({ slug }: { slug: string }) {
 
   const startOrResume = async (takeover = false) => {
     if (!test) return;
+    setProfileError(null);
+
+    if (!access?.active_attempt_id && !takeover) {
+      const cleanName = studentName.trim();
+      const cleanCity = studentCity.trim();
+      if (cleanName.length < 2 || cleanCity.length < 2) {
+        setProfileError('Please enter your Full Name and City before starting the test.');
+        return;
+      }
+      try {
+        await fetch('/api/mt/student/profile', {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            full_name: cleanName,
+            city: cleanCity,
+          }),
+        });
+      } catch {
+        // Proceed with start even if profile update fails transiently
+      }
+    }
+
     setStarting(true);
     setLoadError(null);
     setDeviceMismatch(false);
@@ -1250,15 +1280,49 @@ export function MtExamEngine({ slug }: { slug: string }) {
       ) : (
         <div className="mt-6 space-y-4">
           {!activeAttemptId ? (
-            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[#243B53] sm:text-sm">
-              <input
-                type="checkbox"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#0D7A5F]"
-              />
-              <span>I have read and agree to the examination instructions above.</span>
-            </label>
+            <div className="space-y-4">
+              <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A]">
+                    Full Name <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1F3A] focus:border-[#0D7A5F] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A]">
+                    City <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={studentCity}
+                    onChange={(e) => setStudentCity(e.target.value)}
+                    placeholder="Enter your city"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1F3A] focus:border-[#0D7A5F] focus:outline-none"
+                  />
+                </div>
+                {profileError ? (
+                  <p className="text-xs font-semibold text-rose-700 sm:col-span-2">{profileError}</p>
+                ) : null}
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[#243B53] sm:text-sm">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#0D7A5F]"
+                />
+                <span>I have read and agree to the examination instructions above.</span>
+              </label>
+            </div>
           ) : null}
 
           <button

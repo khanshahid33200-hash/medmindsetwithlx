@@ -6,6 +6,7 @@ import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 
 const updateProfileSchema = z
   .object({
+    full_name: z.string().trim().min(2, 'Enter your full name.').max(100).optional(),
     nickname: z
       .string()
       .trim()
@@ -102,7 +103,7 @@ export async function PATCH(request: NextRequest) {
     const payload: Record<string, unknown> = {
       student_id: student.studentId,
       email: student.email,
-      full_name: student.fullName,
+      full_name: body.full_name ? body.full_name : student.fullName,
       avatar_url: student.avatarUrl,
       student_code: studentCode,
     };
