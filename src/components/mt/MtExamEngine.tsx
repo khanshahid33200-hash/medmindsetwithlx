@@ -386,7 +386,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
     const onDeterrentKeys = (e: KeyboardEvent) => {
       if (!test?.light_deterrents) return;
       const k = e.key.toLowerCase();
-      if (e.key === 'PrintScreen') {
+      if (e.key === 'PrintScreen' || (e.shiftKey && (e.metaKey || e.ctrlKey) && k === 's')) {
         setPrivacyShield(true);
         try {
           void navigator.clipboard?.writeText('');
@@ -821,7 +821,7 @@ export function MtExamEngine({ slug }: { slug: string }) {
     );
 
     return (
-      <div className="mt-exam-protected relative overflow-hidden rounded-xl border border-slate-300 bg-white shadow-md">
+      <div className="mt-exam-protected relative w-full max-w-full overflow-x-hidden rounded-xl border border-slate-300 bg-white shadow-md">
         {privacyShield && test.light_deterrents ? (
           <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
             <p className="text-lg font-bold">Exam Screen Protected</p>
@@ -842,17 +842,19 @@ export function MtExamEngine({ slug }: { slug: string }) {
           {announcement}
         </div>
 
-        <div className="grid lg:grid-cols-[1fr_300px]">
+        <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[1fr_300px]">
           {/* LEFT MAIN QUESTION COLUMN */}
-          <div className="flex min-h-[calc(100vh-3rem)] flex-col justify-between border-slate-200 lg:border-r">
-            <div>
+          <div className="flex min-w-0 min-h-[calc(100vh-3rem)] flex-col justify-between border-slate-200 lg:border-r">
+            <div className="min-w-0">
               {/* Top Grey Title Bar */}
-              <div className="flex items-center justify-between gap-2 bg-[#E5E7EB] px-4 py-2.5 sm:px-6">
-                <h1 className="truncate text-sm font-bold text-[#1F2937] sm:text-base">
-                  Online Test - {test.title}
+              <div className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-[#E5E7EB] px-3 py-2.5 sm:static sm:px-6">
+                <h1 className="min-w-0 flex-1 truncate text-xs font-bold text-[#1F2937] sm:text-base">
+                  {test.title}
                 </h1>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-[11px] font-medium text-[#4B5563]">{saveBadge}</span>
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  <span className="hidden text-[11px] font-medium text-[#4B5563] sm:inline">
+                    {saveBadge}
+                  </span>
                   <span
                     className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold lg:hidden ${
                       isRed
@@ -938,17 +940,19 @@ export function MtExamEngine({ slug }: { slug: string }) {
                 </div>
 
                 <div
-                  className={`mt-5 ${test.light_deterrents ? 'select-none' : ''}`}
+                  className={`mt-4 min-w-0 ${test.light_deterrents ? 'select-none' : ''}`}
                   onContextMenu={test.light_deterrents ? (e) => e.preventDefault() : undefined}
                 >
-                  <p className="text-base leading-relaxed text-[#1F2937]">{q.body}</p>
+                  <p className="break-words whitespace-pre-line text-[15px] leading-relaxed text-[#1F2937] sm:text-base">
+                    {q.body}
+                  </p>
                   {q.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={q.image_url}
                       alt={`Question ${currentIndex + 1} diagram`}
                       loading="lazy"
-                      className="mt-4 max-h-72 rounded-lg border border-slate-200 object-contain"
+                      className="mt-4 max-h-72 max-w-full rounded-lg border border-slate-200 object-contain"
                     />
                   ) : null}
                 </div>
@@ -984,7 +988,9 @@ export function MtExamEngine({ slug }: { slug: string }) {
                           ✓
                         </span>
                         <span className="font-semibold uppercase text-[#374151]">{opt.id}.</span>
-                        <span className="flex-1 text-[15px] leading-relaxed">{opt.text}</span>
+                        <span className="min-w-0 flex-1 break-words text-[14px] leading-relaxed sm:text-[15px]">
+                          {opt.text}
+                        </span>
                       </label>
                     );
                   })}

@@ -46,6 +46,39 @@ export function MtResultClient({ slug, attemptId }: { slug: string; attemptId: s
   const [data, setData] = useState<ResultPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unattempted'>('all');
+  const [privacyShield, setPrivacyShield] = useState(false);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') setPrivacyShield(true);
+    };
+    const onBlur = () => setPrivacyShield(true);
+    const onCopyCut = (e: ClipboardEvent) => e.preventDefault();
+    const onKeys = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (e.key === 'PrintScreen' || (e.shiftKey && (e.metaKey || e.ctrlKey) && k === 's')) {
+        setPrivacyShield(true);
+        try {
+          void navigator.clipboard?.writeText('');
+        } catch {}
+      }
+      if ((e.ctrlKey || e.metaKey) && ['c', 'p', 's', 'u'].includes(k)) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('copy', onCopyCut);
+    document.addEventListener('cut', onCopyCut);
+    window.addEventListener('keydown', onKeys);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('copy', onCopyCut);
+      document.removeEventListener('cut', onCopyCut);
+      window.removeEventListener('keydown', onKeys);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -102,7 +135,25 @@ export function MtResultClient({ slug, attemptId }: { slug: string; attemptId: s
   }
 
   return (
-    <div className="space-y-6">
+    <div
+      className="mt-exam-protected space-y-6 select-none"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {privacyShield ? (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black p-6 text-center text-white">
+          <p className="text-lg font-bold">Answer Key Screen Protected</p>
+          <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-300">
+            Answer key content is hidden while the window is unfocused or capture keys are pressed.
+          </p>
+          <button
+            type="button"
+            onClick={() => setPrivacyShield(false)}
+            className="mt-5 min-h-[44px] rounded-full bg-[#15803D] px-6 text-sm font-semibold text-white hover:bg-[#166534]"
+          >
+            Resume Answer Key View
+          </button>
+        </div>
+      ) : null}
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
