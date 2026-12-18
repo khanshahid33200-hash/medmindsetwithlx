@@ -72,19 +72,54 @@ interface MtTestAnalyticsDetail {
   lowest_score: number | null;
   avg_score: number | null;
   avg_accuracy: number | null;
-  recent_attempts: Array<{
+}
+
+interface MtStudentFirstAttemptRow {
+  student_id: string;
+  full_name: string;
+  email: string;
+  first_attempt_status: string;
+  first_attempt_marks: number | null;
+  correct: number | null;
+  wrong: number | null;
+  accuracy: number | null;
+  started_at: string;
+  submitted_at: string | null;
+}
+
+interface MtStudentActivityDetail {
+  student: {
+    student_id: string;
+    student_code: string;
+    full_name: string;
+    email: string;
+    phone: string | null;
+  };
+  access: {
+    order_id: string | null;
+    granted_at: string;
+    revoked_at: string | null;
+  } | null;
+  orders: Array<{
     id: string;
-    student_name: string;
-    student_email: string;
+    amount_paise: number;
+    status: string;
+    payment_gateway: string;
+    created_at: string;
+  }>;
+  attempts: Array<{
+    id: string;
     attempt_no: number;
     status: string;
-    is_active_now: boolean;
     ranked: boolean;
     score: number | null;
     correct: number | null;
     wrong: number | null;
+    unattempted: number | null;
     accuracy: number | null;
+    tab_hidden_count: number | null;
     started_at: string;
+    expires_at: string;
     submitted_at: string | null;
   }>;
 }
@@ -131,6 +166,11 @@ export function MtAdminManager() {
   const [questions, setQuestions] = useState<MtAdminQuestion[]>([]);
   const [attemptCount, setAttemptCount] = useState(0);
   const [tab, setTab] = useState<'analytics' | 'settings' | 'questions' | 'csv'>('analytics');
+  const [studentList, setStudentList] = useState<MtStudentFirstAttemptRow[] | null>(null);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [selectedStudentActivity, setSelectedStudentActivity] =
+    useState<MtStudentActivityDetail | null>(null);
+  const [loadingStudentActivity, setLoadingStudentActivity] = useState(false);
 
   // Question form
   const [editingQId, setEditingQId] = useState<string | null>(null);
@@ -175,6 +215,8 @@ export function MtAdminManager() {
   }, []);
 
   const loadDetail = useCallback(async (testId: string) => {
+    setStudentList(null);
+    setSelectedStudentActivity(null);
     const res = await fetch(`/api/admin/mt/tests/${testId}`);
     const json = (await res.json()) as {
       test?: MtTestDetail;
@@ -192,6 +234,44 @@ export function MtAdminManager() {
       setFeedback({ ok: false, text: json.error.message });
     }
   }, []);
+
+  async function handleShowStudents(testId: string) {
+    setLoadingStudents(true);
+    setSelectedStudentActivity(null);
+    try {
+      const res = await fetch(`/api/admin/mt/tests/${testId}/students`);
+      const json = (await res.json()) as {
+        students?: MtStudentFirstAttemptRow[];
+        error?: { message: string };
+      };
+      if (res.ok && json.students) {
+        setStudentList(json.students);
+      } else if (json.error) {
+        setFeedback({ ok: false, text: json.error.message });
+      }
+    } finally {
+      setLoadingStudents(false);
+    }
+  }
+
+  async function handleLoadStudentActivity(testId: string, studentId: string) {
+    setLoadingStudentActivity(true);
+    try {
+      const res = await fetch(
+        `/api/admin/mt/tests/${testId}/students?studentId=${encodeURIComponent(studentId)}`
+      );
+      const json = (await res.json()) as MtStudentActivityDetail & {
+        error?: { message: string };
+      };
+      if (res.ok && json.student) {
+        setSelectedStudentActivity(json);
+      } else if (json.error) {
+        setFeedback({ ok: false, text: json.error.message });
+      }
+    } finally {
+      setLoadingStudentActivity(false);
+    }
+  }
 
   useEffect(() => {
     void loadTests();
@@ -845,65 +925,167 @@ export function MtAdminManager() {
                 </div>
               </div>
 
-              <div>
-                <h3 className="text-sm font-bold text-[#0B1F3A]">
-                  Recent &amp; Active Student Attempts (Top 30)
-                </h3>
-                {testAnalytics.recent_attempts.length === 0 ? (
-                  <p className="mt-2 text-xs text-[#627D98]">No student attempts yet.</p>
-                ) : (
-                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 text-[11px] font-semibold text-[#627D98] uppercase">
-                        <tr>
-                          <th className="px-3 py-2">Student</th>
-                          <th className="px-3 py-2">Attempt</th>
-                          <th className="px-3 py-2">Status</th>
-                          <th className="px-3 py-2">Score</th>
-                          <th className="px-3 py-2">C / W</th>
-                          <th className="px-3 py-2">Accuracy</th>
-                          <th className="px-3 py-2">Started</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {testAnalytics.recent_attempts.map((att) => (
-                          <tr key={att.id} className="hover:bg-slate-50">
-                            <td className="px-3 py-2">
-                              <p className="font-semibold text-[#0B1F3A]">{att.student_name}</p>
-                              <p className="text-[11px] text-[#627D98]">{att.student_email}</p>
-                            </td>
-                            <td className="px-3 py-2">
-                              #{att.attempt_no} {att.ranked ? '★ Ranked' : ''}
-                            </td>
-                            <td className="px-3 py-2">
-                              {att.is_active_now ? (
-                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 uppercase">
-                                  ● Active Now
-                                </span>
-                              ) : (
-                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 uppercase">
-                                  {att.status}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2 font-bold text-[#0B1F3A]">
-                              {att.score !== null ? att.score : '—'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {att.correct ?? 0} / {att.wrong ?? 0}
-                            </td>
-                            <td className="px-3 py-2">
-                              {att.accuracy !== null ? `${att.accuracy}%` : '—'}
-                            </td>
-                            <td className="px-3 py-2 text-[#627D98]">
-                              {new Date(att.started_at).toLocaleString('en-IN')}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+              <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">
+                      Students &amp; 1st Attempt Marks
+                    </h3>
+                    <p className="text-[11px] text-[#627D98]">
+                      Loaded on demand — no student list data is fetched until you click Show.
+                    </p>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    disabled={loadingStudents}
+                    onClick={() => void handleShowStudents(detail.id)}
+                    className="rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#17355E] disabled:opacity-60"
+                  >
+                    {loadingStudents
+                      ? 'Loading Students...'
+                      : studentList !== null
+                        ? '↻ Refresh Students List'
+                        : 'Show Students List'}
+                  </button>
+                </div>
+
+                {studentList !== null ? (
+                  studentList.length === 0 ? (
+                    <p className="text-xs text-[#627D98]">
+                      No students have attempted this test yet.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 text-[11px] font-semibold text-[#627D98] uppercase">
+                          <tr>
+                            <th className="px-3 py-2">#</th>
+                            <th className="px-3 py-2">Student Name (Click for Activity)</th>
+                            <th className="px-3 py-2">1st Attempt Marks</th>
+                            <th className="px-3 py-2">C / W</th>
+                            <th className="px-3 py-2">Accuracy</th>
+                            <th className="px-3 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {studentList.map((st, idx) => (
+                            <tr
+                              key={st.student_id}
+                              className={
+                                selectedStudentActivity?.student.student_id === st.student_id
+                                  ? 'bg-[#EDF7F4]'
+                                  : 'hover:bg-slate-50'
+                              }
+                            >
+                              <td className="px-3 py-2 font-semibold text-[#627D98]">{idx + 1}</td>
+                              <td className="px-3 py-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleLoadStudentActivity(detail.id, st.student_id)
+                                  }
+                                  className="text-left font-bold text-[#0D7A5F] underline-offset-2 hover:underline"
+                                >
+                                  {st.full_name}
+                                </button>
+                                <p className="text-[11px] text-[#627D98]">{st.email}</p>
+                              </td>
+                              <td className="px-3 py-2 font-extrabold text-[#0B1F3A]">
+                                {st.first_attempt_marks !== null ? st.first_attempt_marks : '—'}
+                              </td>
+                              <td className="px-3 py-2">
+                                {st.correct !== null ? `${st.correct} / ${st.wrong ?? 0}` : '—'}
+                              </td>
+                              <td className="px-3 py-2">
+                                {st.accuracy !== null ? `${st.accuracy}%` : '—'}
+                              </td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    st.first_attempt_status === 'in_progress'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                  }`}
+                                >
+                                  {st.first_attempt_status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                ) : null}
+
+                {loadingStudentActivity ? (
+                  <p className="text-xs font-medium text-[#486581]">Loading student activity...</p>
+                ) : null}
+
+                {selectedStudentActivity && !loadingStudentActivity ? (
+                  <div className="space-y-3 rounded-xl border border-[#BFE3D8] bg-white p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div>
+                        <p className="text-sm font-bold text-[#0B1F3A]">
+                          {selectedStudentActivity.student.full_name} (
+                          {selectedStudentActivity.student.student_code})
+                        </p>
+                        <p className="text-xs text-[#627D98]">
+                          {selectedStudentActivity.student.email}
+                          {selectedStudentActivity.student.phone
+                            ? ` · ${selectedStudentActivity.student.phone}`
+                            : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStudentActivity(null)}
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#486581] hover:bg-slate-50"
+                      >
+                        Close Activity
+                      </button>
+                    </div>
+
+                    <div className="grid gap-3 text-xs sm:grid-cols-2">
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <p className="font-bold text-[#0B1F3A]">Access &amp; Payment</p>
+                        <p className="mt-1 text-[#486581]">
+                          Access:{' '}
+                          {selectedStudentActivity.access &&
+                          !selectedStudentActivity.access.revoked_at
+                            ? `Granted (${new Date(
+                                selectedStudentActivity.access.granted_at
+                              ).toLocaleString('en-IN')})`
+                            : 'Free / No active paid grant'}
+                        </p>
+                        {selectedStudentActivity.orders.length > 0 ? (
+                          <p className="mt-1 text-[#486581]">
+                            Latest Order: {selectedStudentActivity.orders[0].id} — ₹
+                            {(selectedStudentActivity.orders[0].amount_paise / 100).toFixed(0)} (
+                            {selectedStudentActivity.orders[0].status})
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <p className="font-bold text-[#0B1F3A]">
+                          Attempts History ({selectedStudentActivity.attempts.length})
+                        </p>
+                        <ul className="mt-1 space-y-1 text-[#486581]">
+                          {selectedStudentActivity.attempts.map((a) => (
+                            <li key={a.id}>
+                              <strong>Attempt #{a.attempt_no}</strong>{' '}
+                              {a.ranked ? '(Official)' : '(Practice)'}:{' '}
+                              {a.score !== null ? `${a.score} marks` : a.status} · C/W:{' '}
+                              {a.correct ?? 0}/{a.wrong ?? 0} · Tab switches:{' '}
+                              {a.tab_hidden_count ?? 0}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}

@@ -118,22 +118,6 @@ export async function GET(
       }
     }
 
-    const topAttempts = attemptList.slice(0, 30);
-    const topStudentIds = [...new Set(topAttempts.map((a) => a.student_id as string).filter(Boolean))];
-    const studentMap = new Map<string, { full_name: string; email: string }>();
-    if (topStudentIds.length > 0) {
-      const { data: profiles } = await db
-        .from('mt_student_profiles')
-        .select('student_id, full_name, email')
-        .in('student_id', topStudentIds);
-      for (const p of profiles ?? []) {
-        studentMap.set(p.student_id as string, {
-          full_name: (p.full_name as string) || 'Student',
-          email: (p.email as string) || '',
-        });
-      }
-    }
-
     const analytics = {
       active_students_now: activeStudentIds.size,
       unique_attempted: uniqueAttemptedIds.size,
@@ -147,27 +131,6 @@ export async function GET(
       lowest_score: lowestScore,
       avg_score: scoreCount > 0 ? Number((scoreSum / scoreCount).toFixed(2)) : null,
       avg_accuracy: accCount > 0 ? Number((accSum / accCount).toFixed(1)) : null,
-      recent_attempts: topAttempts.map((a) => {
-        const prof = studentMap.get(a.student_id as string);
-        const expMs = new Date(String(a.expires_at || '')).getTime();
-        const isActiveNow =
-          a.status === 'in_progress' && Number.isFinite(expMs) && expMs > nowMs;
-        return {
-          id: a.id,
-          student_name: prof?.full_name || 'Student',
-          student_email: prof?.email || '',
-          attempt_no: a.attempt_no,
-          status: a.status,
-          is_active_now: isActiveNow,
-          ranked: a.ranked,
-          score: a.score !== null && a.score !== undefined ? Number(a.score) : null,
-          correct: a.correct,
-          wrong: a.wrong,
-          accuracy: a.accuracy !== null && a.accuracy !== undefined ? Number(a.accuracy) : null,
-          started_at: a.started_at,
-          submitted_at: a.submitted_at,
-        };
-      }),
     };
 
     const attemptCount = attemptList.length;
