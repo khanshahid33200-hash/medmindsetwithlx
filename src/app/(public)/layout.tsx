@@ -1,3 +1,4 @@
+import { NorcetPromoPopup } from '@/components/NorcetPromoPopup';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { getActiveAnnouncements, getWebsiteSettings } from '@/lib/data';
@@ -19,6 +20,7 @@ export default async function PublicLayout({
       <SiteHeader settings={settings} latestAnnouncement={latestAnnouncement} />
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} />
+      <NorcetPromoPopup />
     </div>
   );
 }
