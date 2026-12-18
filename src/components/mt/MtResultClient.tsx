@@ -153,6 +153,12 @@ export function MtResultClient({ slug, attemptId }: { slug: string; attemptId: s
 
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
+            href="/dashboard"
+            className="min-h-[44px] inline-flex items-center rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-[#0B1F3A] hover:bg-slate-50"
+          >
+            ← Student Dashboard
+          </Link>
+          <Link
             href={`/mock-tests/exam/${slug}/leaderboard`}
             className="min-h-[44px] inline-flex items-center rounded-full bg-[#0D7A5F] px-5 text-sm font-semibold text-white hover:bg-[#095C47]"
           >
@@ -190,41 +196,67 @@ export function MtResultClient({ slug, attemptId }: { slug: string; attemptId: s
           </div>
 
           <div className="mt-5 space-y-4">
-            {filteredReview.map((item, i) => (
-              <div key={item.id} className="rounded-2xl border border-slate-200 p-4 sm:p-5">
-                <p className="text-sm font-semibold text-[#0B1F3A]">
-                  <span className="mr-2 font-bold text-[#0D7A5F]">Q{i + 1}.</span>
-                  {item.body}
-                </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {item.options.map((opt) => {
-                    const isCorrect = opt.id === item.correct_option;
-                    const isStudent = opt.id === item.student_option;
-                    return (
-                      <div
-                        key={opt.id}
-                        className={`rounded-xl border px-3 py-2 text-xs ${
-                          isCorrect
-                            ? 'border-emerald-400 bg-emerald-50 font-semibold text-emerald-950'
-                            : isStudent
-                              ? 'border-rose-300 bg-rose-50 text-rose-900'
-                              : 'border-slate-200 bg-slate-50 text-[#486581]'
+            {filteredReview.map((item, i) => {
+              const isCorrectAns = item.student_option === item.correct_option;
+              const isSkipped = !item.student_option;
+              return (
+                <div key={item.id} className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0D7A5F]">
+                      Q{i + 1}.{item.subject ? ` (${item.subject})` : ''}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 uppercase ${
+                          isSkipped
+                            ? 'bg-slate-100 text-slate-600'
+                            : isCorrectAns
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-800'
                         }`}
                       >
-                        <span className="mr-1.5 font-bold uppercase">{opt.id}.</span>
-                        {opt.text}
-                        {isCorrect ? ' ✓' : isStudent ? ' ✗' : ''}
-                      </div>
-                    );
-                  })}
+                        {isSkipped
+                          ? 'Unattempted'
+                          : isCorrectAns
+                            ? `Your Answer: ${item.student_option?.toUpperCase()} (Correct)`
+                            : `Your Answer: ${item.student_option?.toUpperCase()} (Wrong)`}
+                      </span>
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-800 uppercase ring-1 ring-emerald-200">
+                        Right Answer: {item.correct_option.toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-sm font-semibold text-[#0B1F3A]">{item.body}</p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {item.options.map((opt) => {
+                      const isCorrect = opt.id === item.correct_option;
+                      const isStudent = opt.id === item.student_option;
+                      return (
+                        <div
+                          key={opt.id}
+                          className={`rounded-xl border px-3 py-2 text-xs ${
+                            isCorrect
+                              ? 'border-emerald-400 bg-emerald-50 font-semibold text-emerald-950'
+                              : isStudent
+                                ? 'border-rose-300 bg-rose-50 text-rose-900'
+                                : 'border-slate-200 bg-slate-50 text-[#486581]'
+                          }`}
+                        >
+                          <span className="mr-1.5 font-bold uppercase">{opt.id}.</span>
+                          {opt.text}
+                          {isCorrect ? ' ✓ (Right Answer)' : isStudent ? ' ✗ (Your Choice)' : ''}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {item.explanation ? (
+                    <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-[#243B53]">
+                      <strong>Explanation:</strong> {item.explanation}
+                    </p>
+                  ) : null}
                 </div>
-                {item.explanation ? (
-                  <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-[#243B53]">
-                    <strong>Explanation:</strong> {item.explanation}
-                  </p>
-                ) : null}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       ) : (
