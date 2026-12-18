@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
             .from('mt_orders')
             .update({ status: 'failed' })
             .eq('id', mtOrder.id)
-            .neq('status', 'paid');
+            .in('status', ['pending', 'failed']);
         }
 
         await db

@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { MtApiError } from '@/lib/mt/errors';
+import { MT_RATE_LIMITS, checkMtRateLimit, getClientIp } from '@/lib/mt/rate-limit';
 import {
   MockExamError,
   getMockMeritList,
@@ -12,6 +14,10 @@ const DEFAULT_SLUG = 'gims-mock-1';
 
 export async function GET(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    await checkMtRateLimit(`legacy_mock_get:${ip}`, 60, MT_RATE_LIMITS.publicList, {
+      skipDb: true,
+    });
     const url = new URL(request.url);
     const slug = url.searchParams.get('slug') || DEFAULT_SLUG;
 
@@ -71,6 +77,9 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (err) {
+    if (err instanceof MtApiError) {
+      return NextResponse.json({ error: err.message }, { status: err.status, headers: err.headers });
+    }
     if (err instanceof MockExamError) {
       return NextResponse.json({ error: err.message, ...(err.extra ?? {}) }, { status: err.status });
     }
@@ -80,6 +89,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    await checkMtRateLimit(`legacy_mock_post:${ip}`, 60, MT_RATE_LIMITS.attemptSync, {
+      skipDb: true,
+    });
     const body = (await request.json()) as Record<string, unknown>;
     const slug = typeof body.slug === 'string' && body.slug ? body.slug : DEFAULT_SLUG;
     const action = body.action;
@@ -107,6 +120,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
   } catch (err) {
+    if (err instanceof MtApiError) {
+      return NextResponse.json({ error: err.message }, { status: err.status, headers: err.headers });
+    }
     if (err instanceof MockExamError) {
       return NextResponse.json({ error: err.message, ...(err.extra ?? {}) }, { status: err.status });
     }
