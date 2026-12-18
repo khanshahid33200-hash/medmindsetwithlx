@@ -108,8 +108,12 @@ export async function verifyAndSyncCashfreeOrder(order: {
     }
   }
 
-  if (cfStatus === 'EXPIRED') {
-    await db.from('mt_orders').update({ status: 'expired' }).eq('id', order.id);
+  if (cfStatus === 'EXPIRED' || cfStatus === 'TERMINATED' || cfStatus === 'CANCELLED') {
+    await db
+      .from('mt_orders')
+      .update({ status: 'expired' })
+      .eq('id', order.id)
+      .eq('status', 'pending');
     return 'expired';
   }
 

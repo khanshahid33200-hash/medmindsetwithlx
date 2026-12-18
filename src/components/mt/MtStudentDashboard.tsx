@@ -346,10 +346,12 @@ export function MtStudentDashboard({
 
         if (win.Cashfree) {
           const cf = win.Cashfree({ mode });
-          cf.checkout({
-            paymentSessionId: json.payment_session_id,
-            redirectTarget: '_self',
-          });
+          await Promise.resolve(
+            cf.checkout({
+              paymentSessionId: json.payment_session_id,
+              redirectTarget: '_self',
+            })
+          );
           return;
         }
       }

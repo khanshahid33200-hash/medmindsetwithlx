@@ -52,15 +52,16 @@ export async function POST(request: NextRequest) {
       throw new MtApiError('ALREADY_OWNED', 'You already own this mock test.', 409);
     }
 
-    // Reuse unexpired pending order
-    const nowIso = new Date().toISOString();
+    // Reuse only a very recent pending order (within 20s) to block double-clicks;
+    // older abandoned/interrupted sessions get a fresh Cashfree order so retries don't stick.
+    const recentDupCutoffIso = new Date(Date.now() - 20 * 1000).toISOString();
     const { data: pendingOrder } = await db
       .from('mt_orders')
       .select('id, payment_session_id, expires_at')
       .eq('student_id', student.studentId)
       .eq('test_id', body.test_id)
       .eq('status', 'pending')
-      .gt('expires_at', nowIso)
+      .gt('created_at', recentDupCutoffIso)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
