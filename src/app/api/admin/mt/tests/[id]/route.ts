@@ -56,7 +56,7 @@ export async function GET(
       throw new MtApiError('NOT_FOUND', 'Mock test not found.', 404);
     }
 
-    const [{ data: questions }, { count: attemptCount }] = await Promise.all([
+    const [{ data: questions }, { data: attempts }] = await Promise.all([
       db
         .from('mt_questions')
         .select('id, test_id, position, subject, body, image_url, options, status')
@@ -64,9 +64,113 @@ export async function GET(
         .order('position', { ascending: true }),
       db
         .from('mt_attempts')
-        .select('id', { count: 'exact', head: true })
-        .eq('test_id', id),
+        .select(
+          'id, student_id, attempt_no, status, ranked, score, correct, wrong, unattempted, accuracy, started_at, expires_at, submitted_at'
+        )
+        .eq('test_id', id)
+        .order('started_at', { ascending: false }),
     ]);
+
+    const nowMs = Date.now();
+    const attemptList = attempts ?? [];
+    const activeStudentIds = new Set<string>();
+    const uniqueAttemptedIds = new Set<string>();
+    const uniqueSubmittedIds = new Set<string>();
+    let submittedCount = 0;
+    let inProgressCount = 0;
+    let bestScore: number | null = null;
+    let lowestScore: number | null = null;
+    let scoreSum = 0;
+    let scoreCount = 0;
+    let accSum = 0;
+    let accCount = 0;
+
+    for (const a of attemptList) {
+      const sid = a.student_id as string;
+      const st = String(a.status || '');
+      if (sid) uniqueAttemptedIds.add(sid);
+
+      if (st === 'in_progress') {
+        inProgressCount += 1;
+        const expMs = new Date(String(a.expires_at || '')).getTime();
+        if (sid && Number.isFinite(expMs) && expMs > nowMs) {
+          activeStudentIds.add(sid);
+        }
+      } else {
+        submittedCount += 1;
+        if (sid) uniqueSubmittedIds.add(sid);
+        if (a.score !== null && a.score !== undefined) {
+          const sc = Number(a.score);
+          if (Number.isFinite(sc)) {
+            if (bestScore === null || sc > bestScore) bestScore = sc;
+            if (lowestScore === null || sc < lowestScore) lowestScore = sc;
+            scoreSum += sc;
+            scoreCount += 1;
+          }
+        }
+        if (a.accuracy !== null && a.accuracy !== undefined) {
+          const ac = Number(a.accuracy);
+          if (Number.isFinite(ac)) {
+            accSum += ac;
+            accCount += 1;
+          }
+        }
+      }
+    }
+
+    const topAttempts = attemptList.slice(0, 30);
+    const topStudentIds = [...new Set(topAttempts.map((a) => a.student_id as string).filter(Boolean))];
+    const studentMap = new Map<string, { full_name: string; email: string }>();
+    if (topStudentIds.length > 0) {
+      const { data: profiles } = await db
+        .from('mt_student_profiles')
+        .select('student_id, full_name, email')
+        .in('student_id', topStudentIds);
+      for (const p of profiles ?? []) {
+        studentMap.set(p.student_id as string, {
+          full_name: (p.full_name as string) || 'Student',
+          email: (p.email as string) || '',
+        });
+      }
+    }
+
+    const analytics = {
+      active_students_now: activeStudentIds.size,
+      unique_attempted: uniqueAttemptedIds.size,
+      unique_submitted: uniqueSubmittedIds.size,
+      total_attempts: attemptList.length,
+      submitted_attempts: submittedCount,
+      in_progress_attempts: inProgressCount,
+      completion_rate:
+        attemptList.length > 0 ? Math.round((submittedCount / attemptList.length) * 100) : 0,
+      best_score: bestScore,
+      lowest_score: lowestScore,
+      avg_score: scoreCount > 0 ? Number((scoreSum / scoreCount).toFixed(2)) : null,
+      avg_accuracy: accCount > 0 ? Number((accSum / accCount).toFixed(1)) : null,
+      recent_attempts: topAttempts.map((a) => {
+        const prof = studentMap.get(a.student_id as string);
+        const expMs = new Date(String(a.expires_at || '')).getTime();
+        const isActiveNow =
+          a.status === 'in_progress' && Number.isFinite(expMs) && expMs > nowMs;
+        return {
+          id: a.id,
+          student_name: prof?.full_name || 'Student',
+          student_email: prof?.email || '',
+          attempt_no: a.attempt_no,
+          status: a.status,
+          is_active_now: isActiveNow,
+          ranked: a.ranked,
+          score: a.score !== null && a.score !== undefined ? Number(a.score) : null,
+          correct: a.correct,
+          wrong: a.wrong,
+          accuracy: a.accuracy !== null && a.accuracy !== undefined ? Number(a.accuracy) : null,
+          started_at: a.started_at,
+          submitted_at: a.submitted_at,
+        };
+      }),
+    };
+
+    const attemptCount = attemptList.length;
 
     const qIds = (questions ?? []).map((q) => q.id as string);
     const keyMap = new Map<string, { correct_option: string; explanation: string | null }>();
@@ -100,6 +204,7 @@ export async function GET(
       },
       questions: mergedQuestions,
       attemptCount: attemptCount ?? 0,
+      analytics,
     });
   } catch (err) {
     return handleMtRouteError(err);

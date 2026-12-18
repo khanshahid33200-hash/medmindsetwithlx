@@ -60,6 +60,35 @@ interface MtAdminQuestion {
   explanation: string;
 }
 
+interface MtTestAnalyticsDetail {
+  active_students_now: number;
+  unique_attempted: number;
+  unique_submitted: number;
+  total_attempts: number;
+  submitted_attempts: number;
+  in_progress_attempts: number;
+  completion_rate: number;
+  best_score: number | null;
+  lowest_score: number | null;
+  avg_score: number | null;
+  avg_accuracy: number | null;
+  recent_attempts: Array<{
+    id: string;
+    student_name: string;
+    student_email: string;
+    attempt_no: number;
+    status: string;
+    is_active_now: boolean;
+    ranked: boolean;
+    score: number | null;
+    correct: number | null;
+    wrong: number | null;
+    accuracy: number | null;
+    started_at: string;
+    submitted_at: string | null;
+  }>;
+}
+
 interface CsvDryRunState {
   totalRows: number;
   validCount: number;
@@ -98,9 +127,10 @@ export function MtAdminManager() {
   // Selected test editor
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<MtTestDetail | null>(null);
+  const [testAnalytics, setTestAnalytics] = useState<MtTestAnalyticsDetail | null>(null);
   const [questions, setQuestions] = useState<MtAdminQuestion[]>([]);
   const [attemptCount, setAttemptCount] = useState(0);
-  const [tab, setTab] = useState<'settings' | 'questions' | 'csv'>('settings');
+  const [tab, setTab] = useState<'analytics' | 'settings' | 'questions' | 'csv'>('analytics');
 
   // Question form
   const [editingQId, setEditingQId] = useState<string | null>(null);
@@ -150,12 +180,14 @@ export function MtAdminManager() {
       test?: MtTestDetail;
       questions?: MtAdminQuestion[];
       attemptCount?: number;
+      analytics?: MtTestAnalyticsDetail;
       error?: { message: string };
     };
     if (res.ok && json.test) {
       setDetail(json.test);
       setQuestions(json.questions ?? []);
       setAttemptCount(json.attemptCount ?? 0);
+      setTestAnalytics(json.analytics ?? null);
     } else if (json.error) {
       setFeedback({ ok: false, text: json.error.message });
     }
@@ -605,7 +637,14 @@ export function MtAdminManager() {
                 {tests.map((t) => (
                   <tr
                     key={t.id}
-                    className={selectedId === t.id ? 'bg-[#EDF7F4]/60' : 'hover:bg-slate-50'}
+                    onClick={() => {
+                      setSelectedId(t.id);
+                      setTab('analytics');
+                      void loadDetail(t.id);
+                    }}
+                    className={`cursor-pointer ${
+                      selectedId === t.id ? 'bg-[#EDF7F4]/60' : 'hover:bg-slate-50'
+                    }`}
                   >
                     <td className="px-3 py-2.5">
                       <p className="font-semibold text-[#0B1F3A]">{t.title}</p>
@@ -660,13 +699,15 @@ export function MtAdminManager() {
                     <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setSelectedId(t.id);
+                          setTab('analytics');
                           void loadDetail(t.id);
                         }}
                         className="rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17355E]"
                       >
-                        Edit / Questions
+                        Analytics / Edit
                       </button>
                     </td>
                   </tr>
@@ -710,7 +751,7 @@ export function MtAdminManager() {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2 border-b border-slate-100 pb-3">
-            {(['settings', 'questions', 'csv'] as const).map((tKey) => (
+            {(['analytics', 'settings', 'questions', 'csv'] as const).map((tKey) => (
               <button
                 key={tKey}
                 type="button"
@@ -721,14 +762,151 @@ export function MtAdminManager() {
                     : 'border border-slate-200 bg-white text-[#486581]'
                 }`}
               >
-                {tKey === 'csv'
-                  ? 'CSV Import'
-                  : tKey === 'questions'
-                    ? `Questions (${questions.length})`
-                    : 'Settings'}
+                {tKey === 'analytics'
+                  ? 'Analytics'
+                  : tKey === 'csv'
+                    ? 'CSV Import'
+                    : tKey === 'questions'
+                      ? `Questions (${questions.length})`
+                      : 'Settings'}
               </button>
             ))}
           </div>
+
+          {tab === 'analytics' && testAnalytics ? (
+            <div className="mt-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#627D98]">
+                  Test-level analytics snapshot (fetched on click, zero polling).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void loadDetail(detail.id)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+                >
+                  ↻ Refresh Test Analytics
+                </button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                  <p className="text-[11px] font-bold text-amber-800 uppercase">
+                    Active Students Now
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-amber-900">
+                    {testAnalytics.active_students_now}
+                  </p>
+                  <p className="text-[11px] text-amber-700">
+                    Currently inside {detail.duration_min}-min exam window
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-[11px] font-bold text-[#627D98] uppercase">
+                    Unique Students Attempted
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+                    {testAnalytics.unique_attempted}
+                  </p>
+                  <p className="text-[11px] text-[#627D98]">
+                    {testAnalytics.total_attempts} total attempts
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] p-4">
+                  <p className="text-[11px] font-bold text-[#095C47] uppercase">
+                    Unique Students Submitted
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#0D7A5F]">
+                    {testAnalytics.unique_submitted}
+                  </p>
+                  <p className="text-[11px] text-[#095C47]">
+                    {testAnalytics.completion_rate}% completion rate
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-[11px] font-bold text-[#627D98] uppercase">
+                    Best / Avg / Low Score
+                  </p>
+                  <p className="mt-1 text-xl font-extrabold text-[#0B1F3A]">
+                    {testAnalytics.best_score !== null ? testAnalytics.best_score : '—'}{' '}
+                    <span className="text-xs font-semibold text-[#627D98]">
+                      / {testAnalytics.avg_score !== null ? testAnalytics.avg_score : '—'} /{' '}
+                      {testAnalytics.lowest_score !== null ? testAnalytics.lowest_score : '—'}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-[#627D98]">
+                    Avg Accuracy:{' '}
+                    {testAnalytics.avg_accuracy !== null
+                      ? `${testAnalytics.avg_accuracy}%`
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold text-[#0B1F3A]">
+                  Recent &amp; Active Student Attempts (Top 30)
+                </h3>
+                {testAnalytics.recent_attempts.length === 0 ? (
+                  <p className="mt-2 text-xs text-[#627D98]">No student attempts yet.</p>
+                ) : (
+                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-[11px] font-semibold text-[#627D98] uppercase">
+                        <tr>
+                          <th className="px-3 py-2">Student</th>
+                          <th className="px-3 py-2">Attempt</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2">Score</th>
+                          <th className="px-3 py-2">C / W</th>
+                          <th className="px-3 py-2">Accuracy</th>
+                          <th className="px-3 py-2">Started</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {testAnalytics.recent_attempts.map((att) => (
+                          <tr key={att.id} className="hover:bg-slate-50">
+                            <td className="px-3 py-2">
+                              <p className="font-semibold text-[#0B1F3A]">{att.student_name}</p>
+                              <p className="text-[11px] text-[#627D98]">{att.student_email}</p>
+                            </td>
+                            <td className="px-3 py-2">
+                              #{att.attempt_no} {att.ranked ? '★ Ranked' : ''}
+                            </td>
+                            <td className="px-3 py-2">
+                              {att.is_active_now ? (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 uppercase">
+                                  ● Active Now
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 uppercase">
+                                  {att.status}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 font-bold text-[#0B1F3A]">
+                              {att.score !== null ? att.score : '—'}
+                            </td>
+                            <td className="px-3 py-2">
+                              {att.correct ?? 0} / {att.wrong ?? 0}
+                            </td>
+                            <td className="px-3 py-2">
+                              {att.accuracy !== null ? `${att.accuracy}%` : '—'}
+                            </td>
+                            <td className="px-3 py-2 text-[#627D98]">
+                              {new Date(att.started_at).toLocaleString('en-IN')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {tab === 'settings' ? (
             <form onSubmit={handleSaveSettings} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
