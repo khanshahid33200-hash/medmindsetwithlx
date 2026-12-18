@@ -25,6 +25,8 @@ interface MtTestSummary {
   best_score?: number | null;
   avg_score?: number | null;
   completion_rate?: number;
+  revenue_paise?: number;
+  refund_paise?: number;
 }
 
 interface MtAnalyticsSummary {
@@ -35,6 +37,8 @@ interface MtAnalyticsSummary {
   total_unique_students_attempted: number;
   total_unique_students_submitted: number;
   overall_best_score: number | null;
+  total_revenue_paise?: number;
+  total_refund_paise?: number;
 }
 
 interface MtTestDetail extends MtTestSummary {
@@ -72,6 +76,8 @@ interface MtTestAnalyticsDetail {
   lowest_score: number | null;
   avg_score: number | null;
   avg_accuracy: number | null;
+  revenue_paise?: number;
+  refund_paise?: number;
 }
 
 interface MtStudentFirstAttemptRow {
@@ -662,12 +668,13 @@ export function MtAdminManager() {
               {analyticsSummary.total_attempts}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-[11px] font-semibold text-[#627D98] uppercase">Top Score</p>
+          <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#095C47] uppercase">Net Revenue</p>
             <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
-              {analyticsSummary.overall_best_score !== null
-                ? analyticsSummary.overall_best_score
-                : '—'}
+              ₹{((analyticsSummary.total_revenue_paise ?? 0) / 100).toFixed(0)}
+            </p>
+            <p className="text-[11px] text-rose-700">
+              Refunds: ₹{((analyticsSummary.total_refund_paise ?? 0) / 100).toFixed(0)}
             </p>
           </div>
         </div>
@@ -709,6 +716,7 @@ export function MtAdminManager() {
                   <th className="px-3 py-2">Unique Attempted</th>
                   <th className="px-3 py-2">Unique Submitted</th>
                   <th className="px-3 py-2">Best / Avg Score</th>
+                  <th className="px-3 py-2">Revenue</th>
                   <th className="px-3 py-2">Total Attempts</th>
                   <th className="px-3 py-2 text-right">Manage</th>
                 </tr>
@@ -765,6 +773,16 @@ export function MtAdminManager() {
                       {t.avg_score !== null && t.avg_score !== undefined ? (
                         <span className="ml-1.5 text-[11px] text-[#627D98]">
                           (avg {t.avg_score})
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="font-bold text-[#095C47]">
+                        ₹{((t.revenue_paise ?? 0) / 100).toFixed(0)}
+                      </span>
+                      {(t.refund_paise ?? 0) > 0 ? (
+                        <span className="ml-1 text-[11px] text-rose-700">
+                          (-₹{((t.refund_paise ?? 0) / 100).toFixed(0)})
                         </span>
                       ) : null}
                     </td>
@@ -868,7 +886,19 @@ export function MtAdminManager() {
                 </button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] p-4">
+                  <p className="text-[11px] font-bold text-[#095C47] uppercase">
+                    Test Revenue
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+                    ₹{((testAnalytics.revenue_paise ?? 0) / 100).toFixed(0)}
+                  </p>
+                  <p className="text-[11px] text-rose-700">
+                    Refunded: ₹{((testAnalytics.refund_paise ?? 0) / 100).toFixed(0)}
+                  </p>
+                </div>
+
                 <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
                   <p className="text-[11px] font-bold text-amber-800 uppercase">
                     Active Students Now

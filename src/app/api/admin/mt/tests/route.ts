@@ -59,19 +59,48 @@ export async function GET() {
     const bestScores = new Map<string, number>();
     const scoreSums = new Map<string, number>();
     const scoreCounts = new Map<string, number>();
+    const revPaiseMap = new Map<string, number>();
+    const refPaiseMap = new Map<string, number>();
 
     const globalUniqueAttempted = new Set<string>();
     const globalUniqueSubmitted = new Set<string>();
     let globalBestScore: number | null = null;
+    let totalRevenuePaise = 0;
+    let totalRefundPaise = 0;
 
     if (testIds.length > 0) {
-      const [{ data: qRows }, { data: aRows }] = await Promise.all([
+      const [{ data: qRows }, { data: aRows }, { data: oRows }] = await Promise.all([
         db.from('mt_questions').select('test_id').in('test_id', testIds),
         db
           .from('mt_attempts')
           .select('test_id, student_id, status, score')
           .in('test_id', testIds),
+        db
+          .from('mt_orders')
+          .select('test_id, amount_paise, refund_amount_paise, status')
+          .in('test_id', testIds)
+          .in('status', ['paid', 'refunded', 'partially_refunded']),
       ]);
+      for (const r of oRows ?? []) {
+        const tid = r.test_id as string;
+        const st = String(r.status || '');
+        const amt = Number(r.amount_paise ?? 0);
+        const refAmt = Number(r.refund_amount_paise ?? 0);
+        if (st === 'paid') {
+          revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + amt);
+          totalRevenuePaise += amt;
+        } else if (st === 'partially_refunded') {
+          const net = Math.max(0, amt - refAmt);
+          revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + net);
+          refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + refAmt);
+          totalRevenuePaise += net;
+          totalRefundPaise += refAmt;
+        } else if (st === 'refunded') {
+          const finalRef = refAmt > 0 ? refAmt : amt;
+          refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + finalRef);
+          totalRefundPaise += finalRef;
+        }
+      }
       for (const r of qRows ?? []) {
         const tid = r.test_id as string;
         qCounts.set(tid, (qCounts.get(tid) ?? 0) + 1);
@@ -144,6 +173,8 @@ export async function GET() {
         avg_score: avgScore,
         completion_rate:
           attemptsTotal > 0 ? Math.round((submittedTotal / attemptsTotal) * 100) : 0,
+        revenue_paise: revPaiseMap.get(tid) ?? 0,
+        refund_paise: refPaiseMap.get(tid) ?? 0,
       };
     });
 
@@ -155,6 +186,8 @@ export async function GET() {
       total_unique_students_attempted: globalUniqueAttempted.size,
       total_unique_students_submitted: globalUniqueSubmitted.size,
       overall_best_score: globalBestScore,
+      total_revenue_paise: totalRevenuePaise,
+      total_refund_paise: totalRefundPaise,
     };
 
     return NextResponse.json({ tests: enriched, summary });

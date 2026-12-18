@@ -64,17 +64,23 @@ export async function POST(request: NextRequest) {
       {}
     ) as Record<string, unknown>;
 
+    const refund = (data.refund ?? {}) as Record<string, unknown>;
     const cfPaymentId = String(
-      payment.cf_payment_id || data.cf_payment_id || order.order_id || ''
+      payment.cf_payment_id || data.cf_payment_id || refund.cf_payment_id || order.order_id || ''
     ).trim();
-    const ourOrderId = String(order.order_id || data.order_id || '').trim() || null;
+    const ourOrderId = String(
+      order.order_id || refund.order_id || data.order_id || ''
+    ).trim() || null;
     const paymentStatus = String(
       payment.payment_status || order.order_status || data.order_status || ''
     ).toUpperCase();
+    const refundStatus = String(refund.refund_status || '').toUpperCase();
 
-    const eventKey = cfPaymentId
-      ? `${eventType}:${cfPaymentId}`
-      : `${eventType}:${timestamp || Date.now()}`;
+    const eventKey = refund.cf_refund_id
+      ? `${eventType}:${String(refund.cf_refund_id)}`
+      : cfPaymentId
+        ? `${eventType}:${cfPaymentId}`
+        : `${eventType}:${timestamp || Date.now()}`;
 
     const db = getMtServiceDb();
 
@@ -122,7 +128,31 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       if (mtOrder) {
-        if (isPaid) {
+        if (eventType === 'REFUND_STATUS_WEBHOOK' || refundStatus === 'SUCCESS') {
+          if (refundStatus === 'SUCCESS') {
+            const refundRupees = Number(refund.refund_amount ?? 0);
+            const refundPaise = Math.max(0, Math.round(refundRupees * 100));
+            const isFullRefund = refundPaise >= Number(mtOrder.amount_paise);
+            await db
+              .from('mt_orders')
+              .update({
+                status: isFullRefund ? 'refunded' : 'partially_refunded',
+                refund_amount_paise: refundPaise,
+                refunded_at: String(
+                  refund.processed_at || refund.created_at || new Date().toISOString()
+                ),
+              })
+              .eq('id', mtOrder.id);
+
+            if (isFullRefund) {
+              await db
+                .from('mt_access')
+                .update({ revoked_at: new Date().toISOString() })
+                .eq('student_id', mtOrder.student_id as string)
+                .eq('test_id', mtOrder.test_id as string);
+            }
+          }
+        } else if (isPaid) {
           if (amountPaise !== Number(mtOrder.amount_paise)) {
             await db.from('mt_audit_logs').insert({
               action: 'failed_amount_mismatch',
@@ -165,7 +195,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Payment Form webhook flow (matches student by email or phone)
+    // 2. Payment Form / Verified Payments webhook flow (matches student by email or phone)
+    if ((eventType === 'REFUND_STATUS_WEBHOOK' || refundStatus === 'SUCCESS') && refundStatus === 'SUCCESS' && cfPaymentId) {
+      await db
+        .from('mt_verified_payments')
+        .update({ status: 'refunded' })
+        .eq('cf_payment_id', cfPaymentId);
+    }
+
     if (isPaid && cfPaymentId) {
       const customerEmail = String(customer.customer_email || customer.email || '')
         .trim()

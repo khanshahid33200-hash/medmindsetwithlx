@@ -1,4 +1,9 @@
 import Link from 'next/link';
+import {
+  AdminDateFilterBar,
+  type AdminDateRangePreset,
+} from '@/components/admin/AdminDateFilterBar';
+import { AdminRevenueLedgerCard } from '@/components/admin/AdminRevenueLedgerCard';
 import { SyncYouTubeButton } from '@/components/admin/SyncYouTubeButton';
 import { formatPublishedDate } from '@/components/VideoCard';
 import { getAdminDashboardOverview } from '@/lib/admin-data';
@@ -6,9 +11,114 @@ import { requireSuperAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminDashboardPage() {
+function resolveIstDateBounds(
+  rangeRaw: string | undefined,
+  fromRaw: string | undefined,
+  toRaw: string | undefined
+): {
+  range: AdminDateRangePreset;
+  fromDate: string;
+  toDate: string;
+  startIso: string | null;
+  endIso: string | null;
+  label: string;
+} {
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  const nowIst = new Date(Date.now() + istOffsetMs);
+  const y = nowIst.getUTCFullYear();
+  const m = String(nowIst.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(nowIst.getUTCDate()).padStart(2, '0');
+  const todayStr = `${y}-${m}-${d}`;
+
+  const toUtcStart = (dateStr: string) => new Date(`${dateStr}T00:00:00+05:30`).toISOString();
+  const toUtcEnd = (dateStr: string) => new Date(`${dateStr}T23:59:59.999+05:30`).toISOString();
+
+  const validRange: AdminDateRangePreset =
+    rangeRaw === 'today' ||
+    rangeRaw === 'yesterday' ||
+    rangeRaw === '7d' ||
+    rangeRaw === 'month' ||
+    rangeRaw === 'custom'
+      ? rangeRaw
+      : 'all';
+
+  if (validRange === 'today') {
+    return {
+      range: 'today',
+      fromDate: todayStr,
+      toDate: todayStr,
+      startIso: toUtcStart(todayStr),
+      endIso: toUtcEnd(todayStr),
+      label: 'Today',
+    };
+  }
+  if (validRange === 'yesterday') {
+    const yest = new Date(nowIst.getTime() - 24 * 60 * 60 * 1000);
+    const yStr = `${yest.getUTCFullYear()}-${String(yest.getUTCMonth() + 1).padStart(2, '0')}-${String(yest.getUTCDate()).padStart(2, '0')}`;
+    return {
+      range: 'yesterday',
+      fromDate: yStr,
+      toDate: yStr,
+      startIso: toUtcStart(yStr),
+      endIso: toUtcEnd(yStr),
+      label: 'Yesterday',
+    };
+  }
+  if (validRange === '7d') {
+    const seven = new Date(nowIst.getTime() - 6 * 24 * 60 * 60 * 1000);
+    const sStr = `${seven.getUTCFullYear()}-${String(seven.getUTCMonth() + 1).padStart(2, '0')}-${String(seven.getUTCDate()).padStart(2, '0')}`;
+    return {
+      range: '7d',
+      fromDate: sStr,
+      toDate: todayStr,
+      startIso: toUtcStart(sStr),
+      endIso: toUtcEnd(todayStr),
+      label: 'Last 7 Days',
+    };
+  }
+  if (validRange === 'month') {
+    const monthStart = `${y}-${m}-01`;
+    return {
+      range: 'month',
+      fromDate: monthStart,
+      toDate: todayStr,
+      startIso: toUtcStart(monthStart),
+      endIso: toUtcEnd(todayStr),
+      label: 'Current Month',
+    };
+  }
+  if (validRange === 'custom' && fromRaw && toRaw) {
+    return {
+      range: 'custom',
+      fromDate: fromRaw,
+      toDate: toRaw,
+      startIso: toUtcStart(fromRaw),
+      endIso: toUtcEnd(toRaw),
+      label: `${fromRaw} to ${toRaw}`,
+    };
+  }
+  return {
+    range: 'all',
+    fromDate: todayStr,
+    toDate: todayStr,
+    startIso: null,
+    endIso: null,
+    label: 'All Time',
+  };
+}
+
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
   await requireSuperAdmin();
-  const overview = await getAdminDashboardOverview();
+  const sp = await searchParams;
+  const bounds = resolveIstDateBounds(sp.range, sp.from, sp.to);
+  const overview = await getAdminDashboardOverview({
+    startIso: bounds.startIso,
+    endIso: bounds.endIso,
+  });
 
   return (
     <div className="space-y-8">
@@ -16,11 +126,54 @@ export default async function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#0B1F3A]">Dashboard Overview</h1>
           <p className="mt-1 text-sm text-[#486581]">
-            Manage {overview.settings.site_name} public pages, PDFs, videos, test series, updates,
-            and inquiries.
+            Showing metrics for <strong>{bounds.label}</strong> — manage {overview.settings.site_name}{' '}
+            mock tests, revenue, PDFs, videos, updates, and inquiries.
           </p>
         </div>
         <SyncYouTubeButton />
+      </div>
+
+      <AdminDateFilterBar
+        range={bounds.range}
+        fromDate={bounds.fromDate}
+        toDate={bounds.toDate}
+      />
+
+      {/* Revenue, Refunds, Students & Live Tests */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminRevenueLedgerCard
+          totalRevenuePaise={overview.totalRevenuePaise}
+          totalRefundPaise={overview.totalRefundPaise}
+          startIso={bounds.startIso}
+          endIso={bounds.endIso}
+        />
+
+        <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-5">
+          <p className="text-xs font-semibold text-rose-800 uppercase">Total Refunds</p>
+          <p className="mt-2 text-3xl font-extrabold text-rose-950">
+            ₹{(overview.totalRefundPaise / 100).toFixed(0)}
+          </p>
+          <p className="mt-1 text-xs text-rose-700">Refunded &amp; partial refunds</p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-semibold text-[#627D98] uppercase">Registered Students</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0B1F3A]">
+            {overview.registeredStudentsCount}
+          </p>
+          <p className="mt-1 text-xs text-[#486581]">Google-authenticated student profiles</p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-semibold text-[#627D98] uppercase">Live Mock Tests</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0D7A5F]">{overview.liveTestsCount}</p>
+          <Link
+            href="/mrshahidbabu/mock-tests"
+            className="mt-1 inline-block text-xs font-semibold text-[#0D7A5F] hover:underline"
+          >
+            Open Mock Test Analytics →
+          </Link>
+        </div>
       </div>
 
       {/* 6 Overview Metrics */}

@@ -12,6 +12,7 @@ import {
   DEFAULT_WHY_CHOOSE_US,
 } from '@/lib/defaults';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createServiceSupabaseClient } from '@/lib/supabase/service';
 import type {
   AboutIntroContent,
   Announcement,
@@ -35,8 +36,14 @@ function merge<T extends object>(fallback: T, raw: unknown): T {
   return { ...fallback, ...(raw as Partial<T>) };
 }
 
-export async function getAdminDashboardOverview() {
+export interface AdminDateFilter {
+  startIso?: string | null;
+  endIso?: string | null;
+}
+
+export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
   const supabase = await createServerSupabaseClient();
+  const serviceDb = createServiceSupabaseClient();
   if (!supabase) {
     return {
       settings: DEFAULT_SETTINGS,
@@ -49,8 +56,46 @@ export async function getAdminDashboardOverview() {
       visibleTestSeriesCount: 0,
       unreadMessagesCount: 0,
       recentMessages: [] as ContactMessage[],
+      totalRevenuePaise: 0,
+      totalRefundPaise: 0,
+      registeredStudentsCount: 0,
+      liveTestsCount: 0,
     };
   }
+
+  const startIso = dateFilter?.startIso || null;
+  const endIso = dateFilter?.endIso || null;
+
+  let studentsQuery = serviceDb
+    ? serviceDb.from('mt_student_profiles').select('student_id', { count: 'exact', head: true })
+    : null;
+  if (studentsQuery && startIso) studentsQuery = studentsQuery.gte('created_at', startIso);
+  if (studentsQuery && endIso) studentsQuery = studentsQuery.lte('created_at', endIso);
+
+  let ordersQuery = serviceDb
+    ? serviceDb
+        .from('mt_orders')
+        .select('amount_paise, refund_amount_paise, status, created_at')
+        .in('status', ['paid', 'refunded', 'partially_refunded'])
+    : null;
+  if (ordersQuery && startIso) ordersQuery = ordersQuery.gte('created_at', startIso);
+  if (ordersQuery && endIso) ordersQuery = ordersQuery.lte('created_at', endIso);
+
+  let verifiedQuery = serviceDb
+    ? serviceDb
+        .from('mt_verified_payments')
+        .select('amount_paise, status, created_at')
+        .in('status', ['paid', 'refunded'])
+    : null;
+  if (verifiedQuery && startIso) verifiedQuery = verifiedQuery.gte('created_at', startIso);
+  if (verifiedQuery && endIso) verifiedQuery = verifiedQuery.lte('created_at', endIso);
+
+  let unreadMsgQuery = supabase
+    .from('contact_messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'unread');
+  if (startIso) unreadMsgQuery = unreadMsgQuery.gte('created_at', startIso);
+  if (endIso) unreadMsgQuery = unreadMsgQuery.lte('created_at', endIso);
 
   const [
     settingsRes,
@@ -63,6 +108,10 @@ export async function getAdminDashboardOverview() {
     testSeriesRes,
     unreadMsgRes,
     recentMsgRes,
+    studentsCountRes,
+    liveTestsCountRes,
+    ordersRes,
+    verifiedPaymentsRes,
   ] = await Promise.all([
     supabase.from('website_settings').select('*').eq('singleton_key', 'default').maybeSingle(),
     supabase.from('youtube_videos').select('id', { count: 'exact', head: true }).eq('is_visible', true),
@@ -72,13 +121,51 @@ export async function getAdminDashboardOverview() {
     supabase.from('announcements').select('id', { count: 'exact', head: true }).eq('status', 'published'),
     supabase.from('announcements').select('id', { count: 'exact', head: true }),
     supabase.from('test_series').select('id', { count: 'exact', head: true }).eq('is_visible', true),
-    supabase.from('contact_messages').select('id', { count: 'exact', head: true }).eq('status', 'unread'),
+    unreadMsgQuery,
     supabase
       .from('contact_messages')
       .select('*')
       .order('created_at', { ascending: false })
       .limit(5),
+    studentsQuery ?? Promise.resolve({ count: 0 }),
+    serviceDb
+      ? serviceDb
+          .from('mt_tests')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'published')
+      : Promise.resolve({ count: 0 }),
+    ordersQuery ?? Promise.resolve({ data: [] }),
+    verifiedQuery ?? Promise.resolve({ data: [] }),
   ]);
+
+  let totalRevenuePaise = 0;
+  let totalRefundPaise = 0;
+  for (const o of (ordersRes.data ?? []) as Array<{
+    amount_paise?: number | null;
+    refund_amount_paise?: number | null;
+    status?: string | null;
+  }>) {
+    const amt = Number(o.amount_paise ?? 0);
+    const refAmt = Number(o.refund_amount_paise ?? 0);
+    if (o.status === 'paid') {
+      totalRevenuePaise += amt;
+    } else if (o.status === 'partially_refunded') {
+      totalRevenuePaise += Math.max(0, amt - refAmt);
+      totalRefundPaise += refAmt;
+    } else if (o.status === 'refunded') {
+      totalRefundPaise += refAmt > 0 ? refAmt : amt;
+    }
+  }
+  for (const vp of (verifiedPaymentsRes.data ?? []) as Array<{
+    amount_paise?: number | null;
+    status?: string | null;
+  }>) {
+    if (vp.status === 'paid') {
+      totalRevenuePaise += Number(vp.amount_paise ?? 0);
+    } else if (vp.status === 'refunded') {
+      totalRefundPaise += Number(vp.amount_paise ?? 0);
+    }
+  }
 
   return {
     settings: { ...DEFAULT_SETTINGS, ...(settingsRes.data as Partial<WebsiteSettings> | null) },
@@ -91,6 +178,10 @@ export async function getAdminDashboardOverview() {
     visibleTestSeriesCount: testSeriesRes.count ?? 0,
     unreadMessagesCount: unreadMsgRes.count ?? 0,
     recentMessages: (recentMsgRes.data ?? []) as ContactMessage[],
+    totalRevenuePaise,
+    totalRefundPaise,
+    registeredStudentsCount: studentsCountRes.count ?? 0,
+    liveTestsCount: liveTestsCountRes.count ?? 0,
   };
 }
 

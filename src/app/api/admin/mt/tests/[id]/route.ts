@@ -56,7 +56,7 @@ export async function GET(
       throw new MtApiError('NOT_FOUND', 'Mock test not found.', 404);
     }
 
-    const [{ data: questions }, { data: attempts }] = await Promise.all([
+    const [{ data: questions }, { data: attempts }, { data: orderRows }] = await Promise.all([
       db
         .from('mt_questions')
         .select('id, test_id, position, subject, body, image_url, options, status')
@@ -69,7 +69,28 @@ export async function GET(
         )
         .eq('test_id', id)
         .order('started_at', { ascending: false }),
+      db
+        .from('mt_orders')
+        .select('amount_paise, refund_amount_paise, status')
+        .eq('test_id', id)
+        .in('status', ['paid', 'refunded', 'partially_refunded']),
     ]);
+
+    let revenuePaise = 0;
+    let refundPaise = 0;
+    for (const o of orderRows ?? []) {
+      const st = String(o.status || '');
+      const amt = Number(o.amount_paise ?? 0);
+      const refAmt = Number(o.refund_amount_paise ?? 0);
+      if (st === 'paid') {
+        revenuePaise += amt;
+      } else if (st === 'partially_refunded') {
+        revenuePaise += Math.max(0, amt - refAmt);
+        refundPaise += refAmt;
+      } else if (st === 'refunded') {
+        refundPaise += refAmt > 0 ? refAmt : amt;
+      }
+    }
 
     const nowMs = Date.now();
     const attemptList = attempts ?? [];
@@ -131,6 +152,8 @@ export async function GET(
       lowest_score: lowestScore,
       avg_score: scoreCount > 0 ? Number((scoreSum / scoreCount).toFixed(2)) : null,
       avg_accuracy: accCount > 0 ? Number((accSum / accCount).toFixed(1)) : null,
+      revenue_paise: revenuePaise,
+      refund_paise: refundPaise,
     };
 
     const attemptCount = attemptList.length;
