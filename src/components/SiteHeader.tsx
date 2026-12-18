@@ -17,7 +17,6 @@ const NAV_LINKS = [
   { href: '/pdfs', label: 'PDFs' },
   { href: '/updates', label: 'Updates' },
   { href: '/mock-tests', label: 'Mock Tests' },
-  { href: '/dashboard', label: 'Dashboard' },
   { href: '/contact', label: 'Contact Us' },
 ];
 
