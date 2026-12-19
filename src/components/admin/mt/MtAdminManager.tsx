@@ -25,6 +25,7 @@ interface MtTestSummary {
   best_score?: number | null;
   avg_score?: number | null;
   completion_rate?: number;
+  unique_bought?: number;
   revenue_paise?: number;
   refund_paise?: number;
 }
@@ -34,6 +35,7 @@ interface MtAnalyticsSummary {
   published_tests: number;
   total_questions: number;
   total_attempts: number;
+  total_unique_students_bought?: number;
   total_unique_students_attempted: number;
   total_unique_students_submitted: number;
   overall_best_score: number | null;
@@ -76,6 +78,7 @@ interface MtTestAnalyticsDetail {
   lowest_score: number | null;
   avg_score: number | null;
   avg_accuracy: number | null;
+  unique_bought?: number;
   revenue_paise?: number;
   refund_paise?: number;
 }
@@ -644,6 +647,15 @@ export function MtAdminManager() {
               {analyticsSummary.total_questions}
             </p>
           </div>
+          <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] p-4 shadow-2xs">
+            <p className="text-[11px] font-semibold text-[#095C47] uppercase">
+              Successfully Bought
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+              {analyticsSummary.total_unique_students_bought ?? 0}
+            </p>
+            <p className="text-[11px] text-[#095C47]">Unique paid students</p>
+          </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
             <p className="text-[11px] font-semibold text-[#627D98] uppercase">
               Unique Attempted
@@ -713,6 +725,7 @@ export function MtAdminManager() {
                   <th className="px-3 py-2">Status</th>
                   <th className="px-3 py-2">Price</th>
                   <th className="px-3 py-2">Qs</th>
+                  <th className="px-3 py-2">Bought</th>
                   <th className="px-3 py-2">Unique Attempted</th>
                   <th className="px-3 py-2">Unique Submitted</th>
                   <th className="px-3 py-2">Best / Avg Score</th>
@@ -755,6 +768,9 @@ export function MtAdminManager() {
                       {t.price_paise === 0 ? 'Free' : `₹${(t.price_paise / 100).toFixed(0)}`}
                     </td>
                     <td className="px-3 py-2.5">{t.question_count}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#095C47]">
+                      {t.unique_bought ?? 0}
+                    </td>
                     <td className="px-3 py-2.5 font-semibold text-[#0B1F3A]">
                       {t.unique_attempted ?? 0}
                     </td>
@@ -893,6 +909,9 @@ export function MtAdminManager() {
                   </p>
                   <p className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
                     ₹{((testAnalytics.revenue_paise ?? 0) / 100).toFixed(0)}
+                  </p>
+                  <p className="text-[11px] text-[#095C47]">
+                    {testAnalytics.unique_bought ?? 0} bought × ₹10
                   </p>
                   <p className="text-[11px] text-rose-700">
                     Refunded: ₹{((testAnalytics.refund_paise ?? 0) / 100).toFixed(0)}

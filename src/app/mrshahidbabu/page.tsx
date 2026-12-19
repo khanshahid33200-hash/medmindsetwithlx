@@ -139,14 +139,25 @@ export default async function AdminDashboardPage({
         toDate={bounds.toDate}
       />
 
-      {/* Revenue, Refunds, Students & Live Tests */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Revenue, Payments, Refunds, Students & Live Tests */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <AdminRevenueLedgerCard
           totalRevenuePaise={overview.totalRevenuePaise}
           totalRefundPaise={overview.totalRefundPaise}
           startIso={bounds.startIso}
           endIso={bounds.endIso}
         />
+
+        <div className="rounded-xl border border-[#BFE3D8] bg-[#EDF7F4] p-5">
+          <p className="text-xs font-semibold text-[#095C47] uppercase">Successful Payments</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0B1F3A]">
+            {overview.successfulPaymentsCount}
+          </p>
+          <p className="mt-1 text-xs text-[#095C47]">
+            {overview.successfulPaymentsCount} × ₹10 = ₹
+            {(overview.totalRevenuePaise / 100).toFixed(0)}
+          </p>
+        </div>
 
         <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-5">
           <p className="text-xs font-semibold text-rose-800 uppercase">Total Refunds</p>

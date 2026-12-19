@@ -58,6 +58,7 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
       recentMessages: [] as ContactMessage[],
       totalRevenuePaise: 0,
       totalRefundPaise: 0,
+      successfulPaymentsCount: 0,
       registeredStudentsCount: 0,
       liveTestsCount: 0,
     };
@@ -75,7 +76,7 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
   let ordersQuery = serviceDb
     ? serviceDb
         .from('mt_orders')
-        .select('amount_paise, refund_amount_paise, status, created_at')
+        .select('id, test_id, student_id, amount_paise, refund_amount_paise, status, created_at')
         .in('status', ['paid', 'refunded', 'partially_refunded'])
     : null;
   if (ordersQuery && startIso) ordersQuery = ordersQuery.gte('created_at', startIso);
@@ -84,7 +85,7 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
   let verifiedQuery = serviceDb
     ? serviceDb
         .from('mt_verified_payments')
-        .select('amount_paise, status, created_at')
+        .select('id, student_id, customer_email, amount_paise, status, created_at')
         .in('status', ['paid', 'refunded'])
     : null;
   if (verifiedQuery && startIso) verifiedQuery = verifiedQuery.gte('created_at', startIso);
@@ -138,34 +139,38 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
     verifiedQuery ?? Promise.resolve({ data: [] }),
   ]);
 
-  let totalRevenuePaise = 0;
-  let totalRefundPaise = 0;
+  const paidKeys = new Set<string>();
+  const refundKeys = new Set<string>();
   const fixedAmt = 1000;
   for (const o of (ordersRes.data ?? []) as Array<{
-    amount_paise?: number | null;
-    refund_amount_paise?: number | null;
+    id?: string | null;
+    test_id?: string | null;
+    student_id?: string | null;
     status?: string | null;
   }>) {
-    const refAmt = Math.min(fixedAmt, Number(o.refund_amount_paise ?? 0));
+    const key = `${o.test_id || 'test'}:${o.student_id || o.id || ''}`;
     if (o.status === 'paid') {
-      totalRevenuePaise += fixedAmt;
-    } else if (o.status === 'partially_refunded') {
-      totalRevenuePaise += Math.max(0, fixedAmt - refAmt);
-      totalRefundPaise += refAmt;
+      paidKeys.add(key);
     } else if (o.status === 'refunded') {
-      totalRefundPaise += fixedAmt;
+      refundKeys.add(key);
     }
   }
   for (const vp of (verifiedPaymentsRes.data ?? []) as Array<{
-    amount_paise?: number | null;
+    id?: string | null;
+    student_id?: string | null;
+    customer_email?: string | null;
     status?: string | null;
   }>) {
+    const key = `vp:${vp.student_id || vp.customer_email || vp.id || ''}`;
     if (vp.status === 'paid') {
-      totalRevenuePaise += fixedAmt;
+      paidKeys.add(key);
     } else if (vp.status === 'refunded') {
-      totalRefundPaise += fixedAmt;
+      refundKeys.add(key);
     }
   }
+  const successfulPaymentsCount = paidKeys.size;
+  const totalRevenuePaise = successfulPaymentsCount * fixedAmt;
+  const totalRefundPaise = refundKeys.size * fixedAmt;
 
   return {
     settings: { ...DEFAULT_SETTINGS, ...(settingsRes.data as Partial<WebsiteSettings> | null) },
@@ -180,6 +185,7 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
     recentMessages: (recentMsgRes.data ?? []) as ContactMessage[],
     totalRevenuePaise,
     totalRefundPaise,
+    successfulPaymentsCount,
     registeredStudentsCount: studentsCountRes.count ?? 0,
     liveTestsCount: liveTestsCountRes.count ?? 0,
   };

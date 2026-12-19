@@ -61,6 +61,9 @@ export async function GET() {
     const scoreCounts = new Map<string, number>();
     const revPaiseMap = new Map<string, number>();
     const refPaiseMap = new Map<string, number>();
+    const paidStudentSets = new Map<string, Set<string>>();
+    const refStudentSets = new Map<string, Set<string>>();
+    const globalPaidStudents = new Set<string>();
 
     const globalUniqueAttempted = new Set<string>();
     const globalUniqueSubmitted = new Set<string>();
@@ -77,28 +80,40 @@ export async function GET() {
           .in('test_id', testIds),
         db
           .from('mt_orders')
-          .select('test_id, amount_paise, refund_amount_paise, status')
+          .select('id, test_id, student_id, amount_paise, refund_amount_paise, status')
           .in('test_id', testIds)
           .in('status', ['paid', 'refunded', 'partially_refunded']),
       ]);
       for (const r of oRows ?? []) {
         const tid = r.test_id as string;
         const st = String(r.status || '');
-        const fixedAmt = 1000;
-        const refAmt = Math.min(fixedAmt, Number(r.refund_amount_paise ?? 0));
+        const key = String(r.student_id || r.id || '');
         if (st === 'paid') {
-          revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + fixedAmt);
-          totalRevenuePaise += fixedAmt;
-        } else if (st === 'partially_refunded') {
-          const net = Math.max(0, fixedAmt - refAmt);
-          revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + net);
-          refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + refAmt);
-          totalRevenuePaise += net;
-          totalRefundPaise += refAmt;
+          let paidSet = paidStudentSets.get(tid);
+          if (!paidSet) {
+            paidSet = new Set<string>();
+            paidStudentSets.set(tid, paidSet);
+          }
+          paidSet.add(key);
+          globalPaidStudents.add(key);
         } else if (st === 'refunded') {
-          refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + fixedAmt);
-          totalRefundPaise += fixedAmt;
+          let refSet = refStudentSets.get(tid);
+          if (!refSet) {
+            refSet = new Set<string>();
+            refStudentSets.set(tid, refSet);
+          }
+          refSet.add(key);
         }
+      }
+      for (const tid of testIds) {
+        const boughtCount = paidStudentSets.get(tid)?.size ?? 0;
+        const refCount = refStudentSets.get(tid)?.size ?? 0;
+        const rev = boughtCount * 1000;
+        const ref = refCount * 1000;
+        revPaiseMap.set(tid, rev);
+        refPaiseMap.set(tid, ref);
+        totalRevenuePaise += rev;
+        totalRefundPaise += ref;
       }
       for (const r of qRows ?? []) {
         const tid = r.test_id as string;
@@ -172,6 +187,7 @@ export async function GET() {
         avg_score: avgScore,
         completion_rate:
           attemptsTotal > 0 ? Math.round((submittedTotal / attemptsTotal) * 100) : 0,
+        unique_bought: paidStudentSets.get(tid)?.size ?? 0,
         revenue_paise: revPaiseMap.get(tid) ?? 0,
         refund_paise: refPaiseMap.get(tid) ?? 0,
       };
@@ -182,6 +198,7 @@ export async function GET() {
       published_tests: enriched.filter((t) => t.status === 'published').length,
       total_questions: enriched.reduce((sum, t) => sum + t.question_count, 0),
       total_attempts: enriched.reduce((sum, t) => sum + t.attempt_count, 0),
+      total_unique_students_bought: globalPaidStudents.size,
       total_unique_students_attempted: globalUniqueAttempted.size,
       total_unique_students_submitted: globalUniqueSubmitted.size,
       overall_best_score: globalBestScore,

@@ -71,26 +71,25 @@ export async function GET(
         .order('started_at', { ascending: false }),
       db
         .from('mt_orders')
-        .select('amount_paise, refund_amount_paise, status')
+        .select('id, student_id, amount_paise, refund_amount_paise, status')
         .eq('test_id', id)
         .in('status', ['paid', 'refunded', 'partially_refunded']),
     ]);
 
-    let revenuePaise = 0;
-    let refundPaise = 0;
+    const paidStudentIds = new Set<string>();
+    const refundedStudentIds = new Set<string>();
     for (const o of orderRows ?? []) {
       const st = String(o.status || '');
-      const fixedAmt = 1000;
-      const refAmt = Math.min(fixedAmt, Number(o.refund_amount_paise ?? 0));
+      const key = String(o.student_id || o.id || '');
       if (st === 'paid') {
-        revenuePaise += fixedAmt;
-      } else if (st === 'partially_refunded') {
-        revenuePaise += Math.max(0, fixedAmt - refAmt);
-        refundPaise += refAmt;
+        paidStudentIds.add(key);
       } else if (st === 'refunded') {
-        refundPaise += fixedAmt;
+        refundedStudentIds.add(key);
       }
     }
+    const uniqueBought = paidStudentIds.size;
+    const revenuePaise = uniqueBought * 1000;
+    const refundPaise = refundedStudentIds.size * 1000;
 
     const nowMs = Date.now();
     const attemptList = attempts ?? [];
@@ -152,6 +151,7 @@ export async function GET(
       lowest_score: lowestScore,
       avg_score: scoreCount > 0 ? Number((scoreSum / scoreCount).toFixed(2)) : null,
       avg_accuracy: accCount > 0 ? Number((accSum / accCount).toFixed(1)) : null,
+      unique_bought: uniqueBought,
       revenue_paise: revenuePaise,
       refund_paise: refundPaise,
     };
