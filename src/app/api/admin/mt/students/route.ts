@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getMtServiceDb, requireAdmin, writeMtAuditLog } from '@/lib/mt/auth';
@@ -15,7 +16,7 @@ const actionSchema = z.discriminatedUnion('action', [
     action: z.literal('activate_bought_test'),
     student_id: z.string().uuid(),
     test_id: z.string().uuid(),
-    order_id: z.string().uuid().optional(),
+    order_id: z.string().min(1).max(120).optional(),
   }),
   z.object({
     action: z.literal('revoke_access'),
@@ -193,9 +194,11 @@ export async function POST(request: NextRequest) {
               })
               .eq('id', resolvedOrderId);
           } else {
+            const newOrderId = `mm_admin_${crypto.randomBytes(10).toString('hex')}`;
             const { data: insertedOrder, error: insErr } = await db
               .from('mt_orders')
               .insert({
+                id: newOrderId,
                 student_id: body.student_id,
                 test_id: body.test_id,
                 amount_paise: 1000,
