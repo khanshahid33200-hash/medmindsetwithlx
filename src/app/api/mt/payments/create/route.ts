@@ -70,7 +70,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         order_id: pendingOrder.id,
         payment_session_id: pendingOrder.payment_session_id,
-        fallback_payment_url: test.payment_url || null,
       });
     }
 
@@ -113,12 +112,11 @@ export async function POST(request: NextRequest) {
         : 'https://api.cashfree.com/pg';
 
     if (!appId || !secretKey) {
-      return NextResponse.json({
-        order_id: null,
-        payment_session_id: null,
-        fallback_payment_url:
-          test.payment_url || 'https://payments.cashfree.com/forms?code=MEDMINDSETWITHLX',
-      });
+      throw new MtApiError(
+        'PAYMENT_GATEWAY_NOT_CONFIGURED',
+        'Cashfree API keys are not configured on the server.',
+        503
+      );
     }
 
     const orderId = `mm_${crypto.randomBytes(12).toString('hex')}`;
@@ -160,20 +158,18 @@ export async function POST(request: NextRequest) {
     };
 
     if (!cfRes.ok || !cfJson.payment_session_id) {
-      // Fall back gracefully to the configured Cashfree Payment Form URL
-      console.warn(
+      console.error(
         JSON.stringify({
-          event: 'cashfree_order_create_fallback',
+          event: 'cashfree_order_create_failed',
           status: cfRes.status,
           message: cfJson.message || 'Order API unavailable',
         })
       );
-      return NextResponse.json({
-        order_id: null,
-        payment_session_id: null,
-        fallback_payment_url:
-          test.payment_url || 'https://payments.cashfree.com/forms?code=MEDMINDSETWITHLX',
-      });
+      throw new MtApiError(
+        'CASHFREE_ORDER_FAILED',
+        cfJson.message || 'Could not initialize Cashfree payment. Please try again.',
+        502
+      );
     }
 
     const { error: insErr } = await db.from('mt_orders').insert({
@@ -211,8 +207,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       order_id: orderId,
       payment_session_id: cfJson.payment_session_id,
-      fallback_payment_url:
-        test.payment_url || 'https://payments.cashfree.com/forms?code=MEDMINDSETWITHLX',
     });
   } catch (err) {
     return handleMtRouteError(err);

@@ -1265,14 +1265,12 @@ export function MtExamEngine({ slug }: { slug: string }) {
           ) : null}
 
           <div className="flex flex-wrap gap-3">
-            <a
-              href={test.payment_url || 'https://payments.cashfree.com/forms?code=MEDMINDSETWITHLX'}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/dashboard"
               className="min-h-[44px] inline-flex items-center justify-center rounded-full bg-[#0D7A5F] px-6 text-sm font-semibold text-white hover:bg-[#095C47]"
             >
-              Pay ₹{(test.price_paise / 100).toFixed(0)} via Cashfree →
-            </a>
+              Pay ₹{(test.price_paise / 100).toFixed(0)} on Dashboard →
+            </Link>
             <button
               type="button"
               disabled={checkingPayment}

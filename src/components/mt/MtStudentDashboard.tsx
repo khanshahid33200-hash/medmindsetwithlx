@@ -356,15 +356,9 @@ export function MtStudentDashboard({
         }
       }
 
-      if (json.fallback_payment_url) {
-        window.open(json.fallback_payment_url, '_blank', 'noopener,noreferrer');
-      }
+      setError('Could not load Cashfree checkout. Please try again.');
     } catch {
-      if (test.payment_url) {
-        window.open(test.payment_url, '_blank', 'noopener,noreferrer');
-      } else {
-        setError('Could not open payment checkout. Please try again.');
-      }
+      setError('Could not open Cashfree payment checkout. Please try again.');
     } finally {
       setBuyingTestId(null);
     }
