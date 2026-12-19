@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { AdminPaidStudentsCard } from '@/components/admin/AdminPaidStudentsCard';
 
 interface MtTestSummary {
   id: string;
@@ -974,6 +975,12 @@ export function MtAdminManager() {
                 </div>
               </div>
 
+              <AdminPaidStudentsCard
+                key={`paid-${detail.id}`}
+                testId={detail.id}
+                title={`Paid Students — ${detail.title}`}
+              />
+
               <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -1256,6 +1263,12 @@ export function MtAdminManager() {
                   </button>
                 </div>
               </div>
+
+              <AdminPaidStudentsCard
+                key={`paid-${detail.id}`}
+                testId={detail.id}
+                title={`Paid Students — ${detail.title}`}
+              />
             </form>
           ) : null}
 

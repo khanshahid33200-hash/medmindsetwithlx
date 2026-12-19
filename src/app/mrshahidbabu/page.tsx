@@ -3,6 +3,7 @@ import {
   AdminDateFilterBar,
   type AdminDateRangePreset,
 } from '@/components/admin/AdminDateFilterBar';
+import { AdminPaidStudentsCard } from '@/components/admin/AdminPaidStudentsCard';
 import { AdminRevenueLedgerCard } from '@/components/admin/AdminRevenueLedgerCard';
 import { SyncYouTubeButton } from '@/components/admin/SyncYouTubeButton';
 import { formatPublishedDate } from '@/components/VideoCard';
@@ -186,6 +187,8 @@ export default async function AdminDashboardPage({
           </Link>
         </div>
       </div>
+
+      <AdminPaidStudentsCard startIso={bounds.startIso} endIso={bounds.endIso} />
 
       {/* 6 Overview Metrics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
