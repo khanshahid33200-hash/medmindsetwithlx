@@ -82,15 +82,6 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
   if (ordersQuery && startIso) ordersQuery = ordersQuery.gte('created_at', startIso);
   if (ordersQuery && endIso) ordersQuery = ordersQuery.lte('created_at', endIso);
 
-  let verifiedQuery = serviceDb
-    ? serviceDb
-        .from('mt_verified_payments')
-        .select('id, student_id, customer_email, amount_paise, status, created_at')
-        .in('status', ['paid', 'refunded'])
-    : null;
-  if (verifiedQuery && startIso) verifiedQuery = verifiedQuery.gte('created_at', startIso);
-  if (verifiedQuery && endIso) verifiedQuery = verifiedQuery.lte('created_at', endIso);
-
   let unreadMsgQuery = supabase
     .from('contact_messages')
     .select('id', { count: 'exact', head: true })
@@ -112,7 +103,6 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
     studentsCountRes,
     liveTestsCountRes,
     ordersRes,
-    verifiedPaymentsRes,
   ] = await Promise.all([
     supabase.from('website_settings').select('*').eq('singleton_key', 'default').maybeSingle(),
     supabase.from('youtube_videos').select('id', { count: 'exact', head: true }).eq('is_visible', true),
@@ -136,7 +126,6 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
           .eq('status', 'published')
       : Promise.resolve({ count: 0 }),
     ordersQuery ?? Promise.resolve({ data: [] }),
-    verifiedQuery ?? Promise.resolve({ data: [] }),
   ]);
 
   const paidKeys = new Set<string>();
@@ -152,19 +141,6 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
     if (o.status === 'paid') {
       paidKeys.add(key);
     } else if (o.status === 'refunded') {
-      refundKeys.add(key);
-    }
-  }
-  for (const vp of (verifiedPaymentsRes.data ?? []) as Array<{
-    id?: string | null;
-    student_id?: string | null;
-    customer_email?: string | null;
-    status?: string | null;
-  }>) {
-    const key = `vp:${vp.student_id || vp.customer_email || vp.id || ''}`;
-    if (vp.status === 'paid') {
-      paidKeys.add(key);
-    } else if (vp.status === 'refunded') {
       refundKeys.add(key);
     }
   }
