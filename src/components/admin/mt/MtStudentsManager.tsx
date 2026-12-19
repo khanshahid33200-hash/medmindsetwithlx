@@ -21,6 +21,61 @@ interface TestOption {
   status: string;
 }
 
+interface StudentDetailData {
+  profile: {
+    student_id: string;
+    student_code: string | null;
+    full_name: string | null;
+    email: string | null;
+    phone: string | null;
+    dob: string | null;
+    gender: string | null;
+    state: string | null;
+    city: string | null;
+    created_at: string;
+    is_blocked: boolean;
+    last_sign_in_at: string | null;
+  };
+  orders: Array<{
+    id: string;
+    test_id: string;
+    test_title: string;
+    amount_paise: number;
+    refund_amount_paise: number | null;
+    status: string;
+    payment_gateway: string | null;
+    cf_order_id: string | null;
+    cf_payment_id: string | null;
+    paid_at: string | null;
+    created_at: string;
+  }>;
+  access: Array<{
+    id: string;
+    test_id: string;
+    test_title: string;
+    order_id: string | null;
+    granted_at: string;
+    revoked_at: string | null;
+  }>;
+  attempts: Array<{
+    id: string;
+    test_id: string;
+    test_title: string;
+    attempt_no: number;
+    status: string;
+    ranked: boolean;
+    score: number | null;
+    correct: number | null;
+    wrong: number | null;
+    unattempted: number | null;
+    accuracy: number | null;
+    tab_switches: number | null;
+    fullscreen_exits: number | null;
+    started_at: string;
+    submitted_at: string | null;
+  }>;
+}
+
 export function MtStudentsManager() {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [tests, setTests] = useState<TestOption[]>([]);
@@ -32,6 +87,9 @@ export function MtStudentsManager() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selectedTestByStudent, setSelectedTestByStudent] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [studentDetail, setStudentDetail] = useState<StudentDetailData | null>(null);
+  const [detailActivateTestId, setDetailActivateTestId] = useState('');
 
   const loadStudents = useCallback(async (targetPage: number, searchStr: string) => {
     try {
@@ -62,9 +120,30 @@ export function MtStudentsManager() {
     void loadStudents(1, '');
   }, [loadStudents]);
 
+  async function loadStudentDetail(studentId: string) {
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/admin/mt/students/${studentId}`);
+      const json = (await res.json()) as StudentDetailData & { error?: { message: string } };
+      if (res.ok && json.profile) {
+        setStudentDetail(json);
+        if (!detailActivateTestId && tests[0]?.id) {
+          setDetailActivateTestId(tests[0].id);
+        }
+      } else {
+        setFeedback({ ok: false, text: json.error?.message || 'Failed to load student details.' });
+      }
+    } catch {
+      setFeedback({ ok: false, text: 'Network error loading student details.' });
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
   async function runAction(
     payload:
       | { action: 'grant_access' | 'revoke_access'; student_id: string; test_id: string }
+      | { action: 'activate_bought_test'; student_id: string; test_id: string; order_id?: string }
       | { action: 'block' | 'unblock'; student_id: string }
   ) {
     setBusyId(payload.student_id);
@@ -79,6 +158,9 @@ export function MtStudentsManager() {
       if (res.ok) {
         setFeedback({ ok: true, text: json.message || 'Updated.' });
         await loadStudents(page, query);
+        if (studentDetail?.profile.student_id === payload.student_id) {
+          await loadStudentDetail(payload.student_id);
+        }
       } else {
         setFeedback({ ok: false, text: json.error?.message || 'Action failed.' });
       }
@@ -136,7 +218,7 @@ export function MtStudentsManager() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, email, city, or LX student ID..."
+          placeholder="Search by name, email, phone, city, or LX student ID..."
           className="flex-1 rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-[#0D7A5F] focus:outline-none"
         />
         <button
@@ -171,7 +253,13 @@ export function MtStudentsManager() {
                 return (
                   <tr key={st.student_id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <p className="text-sm font-bold text-[#0B1F3A]">{st.full_name}</p>
+                      <button
+                        type="button"
+                        onClick={() => void loadStudentDetail(st.student_id)}
+                        className="text-left text-sm font-bold text-[#0B1F3A] hover:text-[#0D7A5F] hover:underline"
+                      >
+                        {st.full_name}
+                      </button>
                       <p className="text-[#486581]">{st.email}</p>
                       <p className="mt-0.5 font-mono text-[10px] text-[#627D98]">
                         {st.student_code} · Joined{' '}
@@ -248,6 +336,21 @@ export function MtStudentsManager() {
                             disabled={busyId === st.student_id || !chosenTestId}
                             onClick={() =>
                               void runAction({
+                                action: 'activate_bought_test',
+                                student_id: st.student_id,
+                                test_id: chosenTestId,
+                              })
+                            }
+                            className="shrink-0 rounded-lg bg-[#0B1F3A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#17355E] disabled:opacity-50"
+                            title="Activate paid test if payment succeeded but test did not unlock"
+                          >
+                            Activate Paid
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === st.student_id || !chosenTestId}
+                            onClick={() =>
+                              void runAction({
                                 action: 'grant_access',
                                 student_id: st.student_id,
                                 test_id: chosenTestId,
@@ -263,23 +366,32 @@ export function MtStudentsManager() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={busyId === st.student_id}
-                        onClick={() =>
-                          void runAction({
-                            action: st.is_blocked ? 'unblock' : 'block',
-                            student_id: st.student_id,
-                          })
-                        }
-                        className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50 ${
-                          st.is_blocked
-                            ? 'bg-[#0D7A5F] hover:bg-[#095C47]'
-                            : 'bg-rose-600 hover:bg-rose-700'
-                        }`}
-                      >
-                        {st.is_blocked ? 'Unblock' : 'Block Student'}
-                      </button>
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void loadStudentDetail(st.student_id)}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0B1F3A] hover:bg-slate-50"
+                        >
+                          View Data
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === st.student_id}
+                          onClick={() =>
+                            void runAction({
+                              action: st.is_blocked ? 'unblock' : 'block',
+                              student_id: st.student_id,
+                            })
+                          }
+                          className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50 ${
+                            st.is_blocked
+                              ? 'bg-[#0D7A5F] hover:bg-[#095C47]'
+                              : 'bg-rose-600 hover:bg-rose-700'
+                          }`}
+                        >
+                          {st.is_blocked ? 'Unblock' : 'Block Student'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -319,6 +431,251 @@ export function MtStudentsManager() {
             >
               Next →
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {detailLoading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-[#627D98]">
+          Loading complete student data...
+        </div>
+      ) : null}
+
+      {studentDetail ? (
+        <div className="space-y-5 rounded-2xl border-2 border-[#0D7A5F]/40 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div>
+              <p className="text-xs font-bold text-[#0D7A5F] uppercase">Complete Student Record</p>
+              <h2 className="mt-0.5 text-xl font-extrabold text-[#0B1F3A]">
+                {studentDetail.profile.full_name || 'Student'}
+              </h2>
+              <p className="text-xs text-[#486581]">
+                {studentDetail.profile.email} · {studentDetail.profile.student_code || studentDetail.profile.student_id}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStudentDetail(null)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+            >
+              Close ✕
+            </button>
+          </div>
+
+          <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-[#627D98]">Phone</p>
+              <p className="mt-0.5 font-semibold text-[#0B1F3A]">{studentDetail.profile.phone || '—'}</p>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-[#627D98]">City / State</p>
+              <p className="mt-0.5 font-semibold text-[#0B1F3A]">
+                {[studentDetail.profile.city, studentDetail.profile.state].filter(Boolean).join(', ') || '—'}
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-[#627D98]">Gender / DOB</p>
+              <p className="mt-0.5 font-semibold text-[#0B1F3A]">
+                {[studentDetail.profile.gender, studentDetail.profile.dob].filter(Boolean).join(' · ') || '—'}
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-[#627D98]">Joined / Last Login</p>
+              <p className="mt-0.5 font-semibold text-[#0B1F3A]">
+                {new Date(studentDetail.profile.created_at).toLocaleDateString('en-IN')}
+                {studentDetail.profile.last_sign_in_at
+                  ? ` · ${new Date(studentDetail.profile.last_sign_in_at).toLocaleDateString('en-IN')}`
+                  : ''}
+              </p>
+            </div>
+          </div>
+
+          {/* Manual Activate Bought Test */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <div>
+              <p className="text-xs font-bold text-amber-950">
+                Manual Test Activation (If Paid But Not Activated)
+              </p>
+              <p className="text-[11px] text-amber-900">
+                Marks the student&apos;s order as paid and unlocks the selected mock test immediately.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={detailActivateTestId || tests[0]?.id || ''}
+                onChange={(e) => setDetailActivateTestId(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              >
+                {tests.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={busyId === studentDetail.profile.student_id || !(detailActivateTestId || tests[0]?.id)}
+                onClick={() =>
+                  void runAction({
+                    action: 'activate_bought_test',
+                    student_id: studentDetail.profile.student_id,
+                    test_id: detailActivateTestId || tests[0]?.id || '',
+                  })
+                }
+                className="rounded-lg bg-[#0B1F3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#17355E] disabled:opacity-50"
+              >
+                Activate Paid Test
+              </button>
+            </div>
+          </div>
+
+          {/* Payment Orders */}
+          <div>
+            <h3 className="text-sm font-bold text-[#0B1F3A]">
+              Payment Orders ({studentDetail.orders.length})
+            </h3>
+            {studentDetail.orders.length === 0 ? (
+              <p className="mt-1 text-xs text-[#627D98]">No payment orders found.</p>
+            ) : (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 text-[#627D98] uppercase">
+                    <tr>
+                      <th className="px-2 py-2">Test</th>
+                      <th className="px-2 py-2">Status</th>
+                      <th className="px-2 py-2">Gateway / Order ID</th>
+                      <th className="px-2 py-2">Date</th>
+                      <th className="px-2 py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {studentDetail.orders.map((o) => (
+                      <tr key={o.id}>
+                        <td className="px-2 py-2 font-semibold text-[#0B1F3A]">{o.test_title}</td>
+                        <td className="px-2 py-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              o.status === 'paid'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : o.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {o.status}
+                          </span>
+                        </td>
+                        <td className="px-2 py-2 font-mono text-[11px] text-[#486581]">
+                          {o.payment_gateway || 'Cashfree'} · {o.cf_order_id || o.id.slice(0, 8)}
+                        </td>
+                        <td className="px-2 py-2 text-[#627D98]">
+                          {new Date(o.created_at).toLocaleString('en-IN', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          <button
+                            type="button"
+                            disabled={busyId === studentDetail.profile.student_id}
+                            onClick={() =>
+                              void runAction({
+                                action: 'activate_bought_test',
+                                student_id: studentDetail.profile.student_id,
+                                test_id: o.test_id,
+                                order_id: o.id,
+                              })
+                            }
+                            className="rounded-lg bg-[#0D7A5F] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#095C47] disabled:opacity-50"
+                          >
+                            {o.status === 'paid' ? 'Ensure Unlocked' : 'Mark Paid & Activate'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Access Records */}
+          <div>
+            <h3 className="text-sm font-bold text-[#0B1F3A]">
+              Test Access ({studentDetail.access.length})
+            </h3>
+            {studentDetail.access.length === 0 ? (
+              <p className="mt-1 text-xs text-[#627D98]">No test access records.</p>
+            ) : (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {studentDetail.access.map((a) => (
+                  <div
+                    key={a.id}
+                    className={`rounded-xl border px-3 py-2 text-xs ${
+                      a.revoked_at
+                        ? 'border-slate-200 bg-slate-50 text-[#627D98]'
+                        : 'border-[#BFE3D8] bg-[#EDF7F4] text-[#095C47]'
+                    }`}
+                  >
+                    <p className="font-bold">{a.test_title}</p>
+                    <p className="text-[10px]">
+                      {a.revoked_at ? 'Revoked' : 'Unlocked'} ·{' '}
+                      {new Date(a.granted_at).toLocaleDateString('en-IN')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Attempts */}
+          <div>
+            <h3 className="text-sm font-bold text-[#0B1F3A]">
+              Exam Attempts ({studentDetail.attempts.length})
+            </h3>
+            {studentDetail.attempts.length === 0 ? (
+              <p className="mt-1 text-xs text-[#627D98]">No exam attempts yet.</p>
+            ) : (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 text-[#627D98] uppercase">
+                    <tr>
+                      <th className="px-2 py-2">Test</th>
+                      <th className="px-2 py-2">#</th>
+                      <th className="px-2 py-2">Status</th>
+                      <th className="px-2 py-2">Score</th>
+                      <th className="px-2 py-2">C / W / U</th>
+                      <th className="px-2 py-2">Accuracy</th>
+                      <th className="px-2 py-2">Switches</th>
+                      <th className="px-2 py-2">Started</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {studentDetail.attempts.map((a) => (
+                      <tr key={a.id}>
+                        <td className="px-2 py-2 font-semibold text-[#0B1F3A]">{a.test_title}</td>
+                        <td className="px-2 py-2">#{a.attempt_no}</td>
+                        <td className="px-2 py-2 uppercase">{a.status}</td>
+                        <td className="px-2 py-2 font-bold text-[#0D7A5F]">
+                          {a.score !== null ? a.score : '—'}
+                        </td>
+                        <td className="px-2 py-2">
+                          {a.correct ?? 0} / {a.wrong ?? 0} / {a.unattempted ?? 0}
+                        </td>
+                        <td className="px-2 py-2">{a.accuracy !== null ? `${a.accuracy}%` : '—'}</td>
+                        <td className="px-2 py-2">{a.tab_switches ?? 0}</td>
+                        <td className="px-2 py-2 text-[#627D98]">
+                          {new Date(a.started_at).toLocaleString('en-IN', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       ) : null}

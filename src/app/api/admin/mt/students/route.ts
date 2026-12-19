@@ -12,6 +12,12 @@ const actionSchema = z.discriminatedUnion('action', [
     test_id: z.string().uuid(),
   }),
   z.object({
+    action: z.literal('activate_bought_test'),
+    student_id: z.string().uuid(),
+    test_id: z.string().uuid(),
+    order_id: z.string().uuid().optional(),
+  }),
+  z.object({
     action: z.literal('revoke_access'),
     student_id: z.string().uuid(),
     test_id: z.string().uuid(),
@@ -54,7 +60,7 @@ export async function GET(request: NextRequest) {
       const safe = q.replace(/[,%()]/g, ' ').trim();
       if (safe) {
         query = query.or(
-          `full_name.ilike.%${safe}%,email.ilike.%${safe}%,city.ilike.%${safe}%,student_code.ilike.%${safe}%`
+          `full_name.ilike.%${safe}%,email.ilike.%${safe}%,phone.ilike.%${safe}%,city.ilike.%${safe}%,student_code.ilike.%${safe}%`
         );
       }
     }
@@ -146,6 +152,79 @@ export async function POST(request: NextRequest) {
         test_id: body.test_id,
       });
       return NextResponse.json({ ok: true, message: 'Free access granted.' });
+    }
+
+    if (body.action === 'activate_bought_test') {
+      const nowIso = new Date().toISOString();
+      let resolvedOrderId = body.order_id ?? null;
+
+      if (resolvedOrderId) {
+        await db
+          .from('mt_orders')
+          .update({
+            status: 'paid',
+            paid_at: nowIso,
+            payment_gateway: 'Cashfree (Admin Activated)',
+          })
+          .eq('id', resolvedOrderId)
+          .eq('student_id', body.student_id);
+      } else {
+        const { data: existingOrders } = await db
+          .from('mt_orders')
+          .select('id, status')
+          .eq('student_id', body.student_id)
+          .eq('test_id', body.test_id)
+          .order('created_at', { ascending: false })
+          .limit(5);
+
+        const paidOrder = (existingOrders ?? []).find((o) => o.status === 'paid');
+        if (paidOrder) {
+          resolvedOrderId = paidOrder.id as string;
+        } else {
+          const latestPending = (existingOrders ?? [])[0];
+          if (latestPending) {
+            resolvedOrderId = latestPending.id as string;
+            await db
+              .from('mt_orders')
+              .update({
+                status: 'paid',
+                paid_at: nowIso,
+                payment_gateway: 'Cashfree (Admin Activated)',
+              })
+              .eq('id', resolvedOrderId);
+          } else {
+            const { data: insertedOrder, error: insErr } = await db
+              .from('mt_orders')
+              .insert({
+                student_id: body.student_id,
+                test_id: body.test_id,
+                amount_paise: 1000,
+                status: 'paid',
+                payment_gateway: 'Admin Activated',
+                paid_at: nowIso,
+              })
+              .select('id')
+              .single();
+            if (insErr) throw new MtApiError('DB_ERROR', insErr.message, 500);
+            resolvedOrderId = insertedOrder.id as string;
+          }
+        }
+      }
+
+      await grantStudentTestAccess({
+        studentId: body.student_id,
+        testId: body.test_id,
+        orderId: resolvedOrderId,
+        accessSource: 'single',
+      });
+      await writeMtAuditLog(admin.userId, 'activate_bought_test', 'mt_access', body.student_id, {
+        test_id: body.test_id,
+        order_id: resolvedOrderId,
+      });
+      return NextResponse.json({
+        ok: true,
+        message: 'Paid test activated and unlocked for student.',
+      });
     }
 
     if (body.action === 'revoke_access') {
