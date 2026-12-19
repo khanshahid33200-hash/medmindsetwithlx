@@ -80,15 +80,15 @@ export async function GET(
     let refundPaise = 0;
     for (const o of orderRows ?? []) {
       const st = String(o.status || '');
-      const amt = Number(o.amount_paise ?? 0);
-      const refAmt = Number(o.refund_amount_paise ?? 0);
+      const fixedAmt = 1000;
+      const refAmt = Math.min(fixedAmt, Number(o.refund_amount_paise ?? 0));
       if (st === 'paid') {
-        revenuePaise += amt;
+        revenuePaise += fixedAmt;
       } else if (st === 'partially_refunded') {
-        revenuePaise += Math.max(0, amt - refAmt);
+        revenuePaise += Math.max(0, fixedAmt - refAmt);
         refundPaise += refAmt;
       } else if (st === 'refunded') {
-        refundPaise += refAmt > 0 ? refAmt : amt;
+        refundPaise += fixedAmt;
       }
     }
 

@@ -84,21 +84,20 @@ export async function GET() {
       for (const r of oRows ?? []) {
         const tid = r.test_id as string;
         const st = String(r.status || '');
-        const amt = Number(r.amount_paise ?? 0);
-        const refAmt = Number(r.refund_amount_paise ?? 0);
+        const fixedAmt = 1000;
+        const refAmt = Math.min(fixedAmt, Number(r.refund_amount_paise ?? 0));
         if (st === 'paid') {
-          revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + amt);
-          totalRevenuePaise += amt;
+          revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + fixedAmt);
+          totalRevenuePaise += fixedAmt;
         } else if (st === 'partially_refunded') {
-          const net = Math.max(0, amt - refAmt);
+          const net = Math.max(0, fixedAmt - refAmt);
           revPaiseMap.set(tid, (revPaiseMap.get(tid) ?? 0) + net);
           refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + refAmt);
           totalRevenuePaise += net;
           totalRefundPaise += refAmt;
         } else if (st === 'refunded') {
-          const finalRef = refAmt > 0 ? refAmt : amt;
-          refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + finalRef);
-          totalRefundPaise += finalRef;
+          refPaiseMap.set(tid, (refPaiseMap.get(tid) ?? 0) + fixedAmt);
+          totalRefundPaise += fixedAmt;
         }
       }
       for (const r of qRows ?? []) {

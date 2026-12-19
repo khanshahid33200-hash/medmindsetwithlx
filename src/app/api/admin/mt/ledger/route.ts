@@ -78,12 +78,12 @@ export async function GET(request: NextRequest) {
       ...(orders ?? []).map((o) => {
         const prof = profileMap.get(o.student_id as string);
         const st = String(o.status || 'pending');
-        const amt = Number(o.amount_paise ?? 0);
+        const amt = 1000;
         const ref =
           st === 'refunded'
-            ? Number(o.refund_amount_paise || amt)
+            ? amt
             : st === 'partially_refunded'
-              ? Number(o.refund_amount_paise || 0)
+              ? Math.min(amt, Number(o.refund_amount_paise || 0))
               : 0;
         return {
           id: o.id as string,
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
       ...(verified ?? []).map((v) => {
         const prof = v.student_id ? profileMap.get(v.student_id as string) : undefined;
         const st = String(v.status || 'paid');
-        const amt = Number(v.amount_paise ?? 0);
+        const amt = 1000;
         return {
           id: (v.cf_order_id as string) || (v.id as string),
           cf_order_id: (v.cf_payment_id as string | null) ?? null,
