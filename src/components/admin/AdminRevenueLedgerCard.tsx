@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface LedgerEntry {
   id: string;
@@ -28,8 +29,11 @@ export function AdminRevenueLedgerCard({
   startIso,
   endIso,
 }: AdminRevenueLedgerCardProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
   const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
   const [summary, setSummary] = useState<{
     gross_success_paise: number;
@@ -38,12 +42,7 @@ export function AdminRevenueLedgerCard({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function toggleLedger() {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    setOpen(true);
+  async function fetchLedgerData() {
     setLoading(true);
     setError(null);
     try {
@@ -70,6 +69,41 @@ export function AdminRevenueLedgerCard({
       setError('Network error loading transaction ledger.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function toggleLedger() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    await fetchLedgerData();
+  }
+
+  async function handleSyncRefunds() {
+    setSyncing(true);
+    setSyncNote(null);
+    setError(null);
+    try {
+      const res = await fetch('/api/admin/mt/sync-refunds', { method: 'POST' });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        checked?: number;
+        updated?: number;
+        error?: { message: string };
+      };
+      if (res.ok) {
+        setSyncNote(`Checked ${json.checked ?? 0} orders, synced ${json.updated ?? 0} refund(s).`);
+        await fetchLedgerData();
+        router.refresh();
+      } else {
+        setError(json.error?.message || 'Could not sync refunds from Cashfree.');
+      }
+    } catch {
+      setError('Network error syncing refunds from Cashfree.');
+    } finally {
+      setSyncing(false);
     }
   }
 
@@ -112,14 +146,29 @@ export function AdminRevenueLedgerCard({
                   </p>
                 ) : null}
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
-              >
-                Close ✕
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={syncing}
+                  onClick={() => void handleSyncRefunds()}
+                  className="rounded-lg bg-[#0D7A5F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
+                >
+                  {syncing ? 'Syncing...' : '↻ Sync Cashfree Refunds'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+                >
+                  Close ✕
+                </button>
+              </div>
             </div>
+            {syncNote ? (
+              <div className="border-b border-emerald-200 bg-emerald-50 px-6 py-2 text-xs font-semibold text-emerald-900">
+                {syncNote}
+              </div>
+            ) : null}
 
             <div className="flex-1 overflow-y-auto p-6">
               {loading ? (

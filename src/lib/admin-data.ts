@@ -130,23 +130,28 @@ export async function getAdminDashboardOverview(dateFilter?: AdminDateFilter) {
 
   const paidKeys = new Set<string>();
   const refundKeys = new Set<string>();
+  let partialRefundPaise = 0;
   const fixedAmt = 1000;
   for (const o of (ordersRes.data ?? []) as Array<{
     id?: string | null;
     test_id?: string | null;
     student_id?: string | null;
+    refund_amount_paise?: number | null;
     status?: string | null;
   }>) {
     const key = `${o.test_id || 'test'}:${o.student_id || o.id || ''}`;
     if (o.status === 'paid') {
       paidKeys.add(key);
+    } else if (o.status === 'partially_refunded') {
+      paidKeys.add(key);
+      partialRefundPaise += Math.min(fixedAmt, Number(o.refund_amount_paise ?? 0));
     } else if (o.status === 'refunded') {
       refundKeys.add(key);
     }
   }
   const successfulPaymentsCount = paidKeys.size;
-  const totalRevenuePaise = successfulPaymentsCount * fixedAmt;
-  const totalRefundPaise = refundKeys.size * fixedAmt;
+  const totalRevenuePaise = Math.max(0, successfulPaymentsCount * fixedAmt - partialRefundPaise);
+  const totalRefundPaise = refundKeys.size * fixedAmt + partialRefundPaise;
 
   return {
     settings: { ...DEFAULT_SETTINGS, ...(settingsRes.data as Partial<WebsiteSettings> | null) },
