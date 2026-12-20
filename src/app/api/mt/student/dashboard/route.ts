@@ -22,6 +22,8 @@ export async function GET() {
       { data: allFirstResults },
       ordersRes,
       { data: verifiedPayments },
+      { data: bundles },
+      { data: bundleTests },
     ] = await Promise.all([
       db
         .from('mt_student_profiles')
@@ -69,6 +71,13 @@ export async function GET() {
         .eq('student_id', student.studentId)
         .order('created_at', { ascending: false })
         .limit(50),
+      db
+        .from('mt_bundles')
+        .select('id, slug, title, description, price_paise, status, created_at')
+        .eq('status', 'published')
+        .order('created_at', { ascending: false })
+        .limit(25),
+      db.from('mt_bundle_tests').select('bundle_id, test_id'),
     ]);
 
     // Fallback to base 008 columns if migration 013 has not been applied yet
@@ -411,6 +420,36 @@ export async function GET() {
       })),
     ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
+    const bundleTestsByBundle = new Map<string, string[]>();
+    for (const bt of bundleTests ?? []) {
+      const bid = bt.bundle_id as string;
+      const arr = bundleTestsByBundle.get(bid) ?? [];
+      arr.push(bt.test_id as string);
+      bundleTestsByBundle.set(bid, arr);
+    }
+    const offers = (bundles ?? [])
+      .map((b) => {
+        const tids = bundleTestsByBundle.get(b.id as string) ?? [];
+        const includedTests = tids
+          .map((tid) => testMap.get(tid))
+          .filter((x): x is NonNullable<typeof x> => Boolean(x))
+          .map((t) => ({ id: t.id as string, title: t.title as string, price_paise: Number(t.price_paise) }));
+        const originalPricePaise = includedTests.reduce((s, t) => s + t.price_paise, 0);
+        const allOwned =
+          includedTests.length > 0 && includedTests.every((t) => accessMap.has(t.id));
+        return {
+          id: b.id as string,
+          slug: b.slug as string,
+          title: b.title as string,
+          description: (b.description as string | null) ?? '',
+          price_paise: Number(b.price_paise ?? 0),
+          original_price_paise: originalPricePaise,
+          tests: includedTests,
+          all_owned: allOwned,
+        };
+      })
+      .filter((o) => o.tests.length > 0 && o.price_paise > 0);
+
     return NextResponse.json(
       {
         profile,
@@ -421,6 +460,7 @@ export async function GET() {
         activeAttempt,
         purchasedTests,
         availableTests,
+        offers,
         paymentHistory,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }

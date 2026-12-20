@@ -4,6 +4,7 @@ export async function grantStudentTestAccess(params: {
   studentId: string;
   testId: string;
   orderId?: string | null;
+  bundleId?: string | null;
   accessSource?: 'single' | 'bundle' | 'admin';
 }) {
   const db = getMtServiceDb();
@@ -14,6 +15,7 @@ export async function grantStudentTestAccess(params: {
       student_id: params.studentId,
       test_id: params.testId,
       order_id: params.orderId ?? null,
+      bundle_id: params.bundleId ?? null,
       access_source: params.accessSource ?? 'single',
       granted_at: nowIso,
       revoked_at: null,
@@ -21,7 +23,7 @@ export async function grantStudentTestAccess(params: {
     { onConflict: 'student_id,test_id' }
   );
 
-  // Fallback if migration 013 (access_source) has not been applied yet
+  // Fallback if migration 013 (access_source / bundle_id) has not been applied yet
   if (error) {
     const { error: fallbackErr } = await db.from('mt_access').upsert(
       {
@@ -39,19 +41,61 @@ export async function grantStudentTestAccess(params: {
   }
 }
 
+export async function grantStudentOrderAccess(params: {
+  studentId: string;
+  testId: string;
+  bundleId?: string | null;
+  purchaseType?: string | null;
+  orderId: string;
+}) {
+  if (params.purchaseType === 'bundle' && params.bundleId) {
+    const db = getMtServiceDb();
+    const { data: bundleTests } = await db
+      .from('mt_bundle_tests')
+      .select('test_id')
+      .eq('bundle_id', params.bundleId);
+
+    const testIds = Array.from(
+      new Set((bundleTests ?? []).map((row) => row.test_id as string).filter(Boolean))
+    );
+    if (testIds.length > 0) {
+      for (const tid of testIds) {
+        await grantStudentTestAccess({
+          studentId: params.studentId,
+          testId: tid,
+          orderId: params.orderId,
+          bundleId: params.bundleId,
+          accessSource: 'bundle',
+        });
+      }
+      return;
+    }
+  }
+
+  await grantStudentTestAccess({
+    studentId: params.studentId,
+    testId: params.testId,
+    orderId: params.orderId,
+    accessSource: 'single',
+  });
+}
+
 export async function verifyAndSyncCashfreeOrder(order: {
   id: string;
   student_id: string;
   test_id: string;
+  bundle_id?: string | null;
+  purchase_type?: string | null;
   amount_paise: number;
   status: string;
 }): Promise<'paid' | 'pending' | 'failed' | 'expired'> {
   if (order.status === 'paid') {
-    await grantStudentTestAccess({
+    await grantStudentOrderAccess({
       studentId: order.student_id,
       testId: order.test_id,
+      bundleId: order.bundle_id,
+      purchaseType: order.purchase_type,
       orderId: order.id,
-      accessSource: 'single',
     });
     return 'paid';
   }
@@ -98,11 +142,12 @@ export async function verifyAndSyncCashfreeOrder(order: {
         .eq('id', order.id)
         .neq('status', 'paid');
 
-      await grantStudentTestAccess({
+      await grantStudentOrderAccess({
         studentId: order.student_id,
         testId: order.test_id,
+        bundleId: order.bundle_id,
+        purchaseType: order.purchase_type,
         orderId: order.id,
-        accessSource: 'single',
       });
       return 'paid';
     }

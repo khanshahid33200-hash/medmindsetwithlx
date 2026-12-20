@@ -51,6 +51,18 @@ interface AvailableTest {
   payment_url: string | null;
   question_count: number;
   max_marks: number;
+  isOffer?: boolean;
+}
+
+interface StudentOffer {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  price_paise: number;
+  original_price_paise: number;
+  tests: Array<{ id: string; title: string; price_paise: number }>;
+  all_owned: boolean;
 }
 
 interface RecentPerfRow {
@@ -120,6 +132,7 @@ interface DashboardPayload {
   } | null;
   purchasedTests: PurchasedTest[];
   availableTests: AvailableTest[];
+  offers?: StudentOffer[];
   paymentHistory: PaymentRow[];
 }
 
@@ -300,7 +313,7 @@ export function MtStudentDashboard({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          test_id: test.id,
+          ...(test.isOffer ? { bundle_id: test.id } : { test_id: test.id }),
           ...(explicitPhone ? { phone: explicitPhone } : {}),
         }),
       });
@@ -864,6 +877,70 @@ export function MtStudentDashboard({
                   WhatsApp Support (+91 9587867559)
                 </a>
               </div>
+              {(data.offers ?? []).filter((o) => !o.all_owned).length > 0 ? (
+                <div className="space-y-3 rounded-2xl border border-[#BFE3D8] bg-[#EDF7F4] p-5">
+                  <div>
+                    <p className="text-xs font-bold text-[#095C47] uppercase">
+                      Special Offers &amp; Multi-Test Combos
+                    </p>
+                    <p className="text-xs text-[#243B53]">
+                      Unlock one or multiple mock tests together at a special offer price.
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(data.offers ?? [])
+                      .filter((o) => !o.all_owned)
+                      .map((o) => (
+                        <div
+                          key={o.id}
+                          className="flex flex-col justify-between gap-3 rounded-xl border border-[#BFE3D8] bg-white p-4"
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="text-sm font-bold text-[#0B1F3A]">{o.title}</h3>
+                              <span className="shrink-0 rounded-full bg-[#EDF7F4] px-2.5 py-0.5 text-xs font-extrabold text-[#095C47]">
+                                ₹{(o.price_paise / 100).toFixed(0)}
+                              </span>
+                            </div>
+                            {o.description ? (
+                              <p className="mt-1 text-xs text-[#486581]">{o.description}</p>
+                            ) : null}
+                            <p className="mt-2 text-[11px] font-semibold text-[#0D7A5F]">
+                              Includes {o.tests.length} {o.tests.length === 1 ? 'Test' : 'Tests'}:{' '}
+                              {o.tests.map((t) => t.title).join(', ')}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={buyingTestId === o.id}
+                            onClick={() =>
+                              void handleBuyNow({
+                                id: o.id,
+                                slug: o.slug,
+                                title: o.title,
+                                category: 'Offer',
+                                description: o.description,
+                                duration_min: 0,
+                                marks_correct: 0,
+                                marks_negative: 0,
+                                price_paise: o.price_paise,
+                                payment_url: null,
+                                question_count: o.tests.length,
+                                max_marks: 0,
+                                isOffer: true,
+                              })
+                            }
+                            className="min-h-[40px] w-full rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
+                          >
+                            {buyingTestId === o.id
+                              ? 'Opening Cashfree...'
+                              : `Buy Offer — ₹${(o.price_paise / 100).toFixed(0)}`}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              ) : null}
               <MtTestCatalog
               items={[
                 ...data.purchasedTests.map(

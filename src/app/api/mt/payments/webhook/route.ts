@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMtServiceDb } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
-import { grantStudentTestAccess } from '@/lib/mt/payments';
+import { grantStudentOrderAccess, grantStudentTestAccess } from '@/lib/mt/payments';
 
 const MAX_WEBHOOK_BYTES = 64 * 1024;
 
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     if (ourOrderId) {
       const { data: mtOrder } = await db
         .from('mt_orders')
-        .select('id, student_id, test_id, amount_paise, status')
+        .select('id, student_id, test_id, bundle_id, purchase_type, amount_paise, status')
         .eq('id', ourOrderId)
         .maybeSingle();
 
@@ -171,11 +171,12 @@ export async function POST(request: NextRequest) {
               })
               .eq('id', mtOrder.id);
 
-            await grantStudentTestAccess({
+            await grantStudentOrderAccess({
               studentId: mtOrder.student_id as string,
               testId: mtOrder.test_id as string,
+              bundleId: (mtOrder.bundle_id as string | null) ?? null,
+              purchaseType: (mtOrder.purchase_type as string | null) ?? null,
               orderId: mtOrder.id as string,
-              accessSource: 'single',
             });
           }
         } else if (paymentStatus === 'FAILED') {

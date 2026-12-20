@@ -8,10 +8,14 @@ import { getSiteUrl } from '@/lib/env';
 
 const createOrderSchema = z
   .object({
-    test_id: z.string().uuid(),
+    test_id: z.string().uuid().optional(),
+    bundle_id: z.string().uuid().optional(),
     phone: z.string().trim().optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => Boolean(v.test_id || v.bundle_id), {
+    message: 'Either test_id or bundle_id is required.',
+  });
 
 function normalizePhone(raw: unknown): string {
   const digits = String(raw ?? '').replace(/\D/g, '');
@@ -27,44 +31,97 @@ export async function POST(request: NextRequest) {
     const body = createOrderSchema.parse(await request.json());
     const db = getMtServiceDb();
 
-    const { data: test } = await db
-      .from('mt_tests')
-      .select('id, slug, title, price_paise, payment_url, status')
-      .eq('id', body.test_id)
-      .maybeSingle();
+    let purchaseType: 'single' | 'bundle' = 'single';
+    let targetTestId = body.test_id ?? '';
+    let targetBundleId: string | null = null;
+    let amountPaise = 0;
+    let orderNote = '';
 
-    if (!test || test.status !== 'published') {
-      throw new MtApiError('NOT_FOUND', 'Mock test is not available for purchase.', 404);
-    }
-    if (Number(test.price_paise) <= 0) {
-      throw new MtApiError('FREE_TEST', 'This mock test is free and does not require payment.', 400);
-    }
+    if (body.bundle_id) {
+      purchaseType = 'bundle';
+      targetBundleId = body.bundle_id;
+      const [{ data: bundle }, { data: bTests }] = await Promise.all([
+        db
+          .from('mt_bundles')
+          .select('id, slug, title, price_paise, status')
+          .eq('id', body.bundle_id)
+          .maybeSingle(),
+        db
+          .from('mt_bundle_tests')
+          .select('test_id')
+          .eq('bundle_id', body.bundle_id),
+      ]);
 
-    // Prevent duplicate purchase
-    const { data: existingAccess } = await db
-      .from('mt_access')
-      .select('revoked_at')
-      .eq('student_id', student.studentId)
-      .eq('test_id', body.test_id)
-      .maybeSingle();
+      const bundleTestIds = Array.from(
+        new Set((bTests ?? []).map((row) => row.test_id as string).filter(Boolean))
+      );
+      if (!bundle || bundle.status !== 'published' || bundleTestIds.length === 0) {
+        throw new MtApiError('NOT_FOUND', 'Offer is not available for purchase.', 404);
+      }
+      if (Number(bundle.price_paise) <= 0) {
+        throw new MtApiError('FREE_TEST', 'This offer has no payable price.', 400);
+      }
 
-    if (existingAccess && existingAccess.revoked_at === null) {
-      throw new MtApiError('ALREADY_OWNED', 'You already own this mock test.', 409);
+      const { data: ownedRows } = await db
+        .from('mt_access')
+        .select('test_id')
+        .eq('student_id', student.studentId)
+        .in('test_id', bundleTestIds)
+        .is('revoked_at', null);
+
+      if ((ownedRows ?? []).length >= bundleTestIds.length) {
+        throw new MtApiError('ALREADY_OWNED', 'You already own all tests in this offer.', 409);
+      }
+
+      targetTestId = bundleTestIds[0];
+      amountPaise = Number(bundle.price_paise);
+      orderNote = `Offer: ${bundle.slug}`;
+    } else {
+      const { data: test } = await db
+        .from('mt_tests')
+        .select('id, slug, title, price_paise, payment_url, status')
+        .eq('id', targetTestId)
+        .maybeSingle();
+
+      if (!test || test.status !== 'published') {
+        throw new MtApiError('NOT_FOUND', 'Mock test is not available for purchase.', 404);
+      }
+      if (Number(test.price_paise) <= 0) {
+        throw new MtApiError('FREE_TEST', 'This mock test is free and does not require payment.', 400);
+      }
+
+      const { data: existingAccess } = await db
+        .from('mt_access')
+        .select('revoked_at')
+        .eq('student_id', student.studentId)
+        .eq('test_id', targetTestId)
+        .maybeSingle();
+
+      if (existingAccess && existingAccess.revoked_at === null) {
+        throw new MtApiError('ALREADY_OWNED', 'You already own this mock test.', 409);
+      }
+
+      amountPaise = Number(test.price_paise);
+      orderNote = `Mock test: ${test.slug}`;
     }
 
     // Reuse only a very recent pending order (within 20s) to block double-clicks;
     // older abandoned/interrupted sessions get a fresh Cashfree order so retries don't stick.
     const recentDupCutoffIso = new Date(Date.now() - 20 * 1000).toISOString();
-    const { data: pendingOrder } = await db
+    let pendingQuery = db
       .from('mt_orders')
       .select('id, payment_session_id, expires_at')
       .eq('student_id', student.studentId)
-      .eq('test_id', body.test_id)
       .eq('status', 'pending')
       .gt('created_at', recentDupCutoffIso)
       .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+
+    pendingQuery = targetBundleId
+      ? pendingQuery.eq('bundle_id', targetBundleId)
+      : pendingQuery.eq('test_id', targetTestId).eq('purchase_type', 'single');
+
+    const { data: pendingOrder } = await pendingQuery.maybeSingle();
 
     if (pendingOrder?.payment_session_id) {
       return NextResponse.json({
@@ -120,7 +177,6 @@ export async function POST(request: NextRequest) {
     }
 
     const orderId = `mm_${crypto.randomBytes(12).toString('hex')}`;
-    const amountPaise = Number(test.price_paise);
     const amountRupees = Number((amountPaise / 100).toFixed(2));
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const siteUrl = getSiteUrl();
@@ -147,7 +203,7 @@ export async function POST(request: NextRequest) {
           return_url: `${siteUrl}/dashboard?order_id={order_id}`,
         },
         order_expiry_time: expiresAt,
-        order_note: `Mock test: ${test.slug}`,
+        order_note: orderNote,
       }),
     });
 
@@ -175,11 +231,12 @@ export async function POST(request: NextRequest) {
     const { error: insErr } = await db.from('mt_orders').insert({
       id: orderId,
       student_id: student.studentId,
-      test_id: test.id,
+      test_id: targetTestId,
+      bundle_id: targetBundleId,
       amount_paise: amountPaise,
       original_amount_paise: amountPaise,
       discount_paise: 0,
-      purchase_type: 'single',
+      purchase_type: purchaseType,
       payment_gateway: 'cashfree',
       status: 'pending',
       cf_order_id: cfJson.cf_order_id ? String(cfJson.cf_order_id) : null,
@@ -192,7 +249,7 @@ export async function POST(request: NextRequest) {
       const { error: fallbackInsErr } = await db.from('mt_orders').insert({
         id: orderId,
         student_id: student.studentId,
-        test_id: test.id,
+        test_id: targetTestId,
         amount_paise: amountPaise,
         status: 'pending',
         cf_order_id: cfJson.cf_order_id ? String(cfJson.cf_order_id) : null,

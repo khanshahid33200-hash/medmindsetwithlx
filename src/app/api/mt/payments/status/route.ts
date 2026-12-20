@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const db = getMtServiceDb();
     const { data: order } = await db
       .from('mt_orders')
-      .select('id, student_id, test_id, amount_paise, status')
+      .select('id, student_id, test_id, bundle_id, purchase_type, amount_paise, status')
       .eq('id', orderId)
       .maybeSingle();
 
@@ -29,6 +29,8 @@ export async function GET(request: NextRequest) {
       id: order.id as string,
       student_id: order.student_id as string,
       test_id: order.test_id as string,
+      bundle_id: (order.bundle_id as string | null) ?? null,
+      purchase_type: (order.purchase_type as string | null) ?? null,
       amount_paise: Number(order.amount_paise),
       status: String(order.status),
     });

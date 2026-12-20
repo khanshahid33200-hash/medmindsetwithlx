@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminPaidStudentsCard } from '@/components/admin/AdminPaidStudentsCard';
+import { MtOffersManager } from '@/components/admin/mt/MtOffersManager';
 
 interface MtTestSummary {
   id: string;
@@ -692,6 +693,16 @@ export function MtAdminManager() {
           </div>
         </div>
       ) : null}
+
+      {/* Offers & Multi-Test Pricing */}
+      <MtOffersManager
+        tests={tests.map((t) => ({
+          id: t.id,
+          title: t.title,
+          price_paise: t.price_paise,
+          status: t.status,
+        }))}
+      />
 
       {/* Tests List & Test-Wise Analytics */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
