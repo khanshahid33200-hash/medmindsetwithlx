@@ -498,7 +498,7 @@ export function MtStudentDashboard({
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#0F172A]">
+    <div className="min-h-screen bg-gradient-to-b from-[#EAF2FF] via-[#F4F8FF] to-[#F8FAFC] text-[#0F172A]">
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-slate-200/80 lg:bg-white lg:p-5">
         <div>
@@ -553,41 +553,48 @@ export function MtStudentDashboard({
       {/* Main Content Area */}
       <div className="pb-24 lg:pb-12 lg:pl-64">
         {/* Top Personalized Header */}
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-4 backdrop-blur-md sm:px-8">
+        <header className="sticky top-0 z-20 border-b border-blue-100/80 bg-white/90 px-4 py-3.5 backdrop-blur-md sm:px-8">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
-                Welcome, {firstName}!
-              </h1>
-              <p className="text-xs font-semibold tracking-wider text-[#007AFF] uppercase">
-                MED MINDSET WITH LX
-              </p>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-white p-1 shadow-2xs lg:hidden">
+                <Image
+                  src="/logo.png"
+                  alt="MED MINDSET WITH LX"
+                  width={32}
+                  height={32}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div>
+                <h1 className="text-lg font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
+                  Welcome, {firstName}!
+                </h1>
+                <p className="text-[10px] font-bold tracking-widest text-[#007AFF] uppercase sm:text-xs">
+                  MED MINDSET WITH LX · LEARN · PRACTICE · ACHIEVE
+                </p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <span className="hidden rounded-full bg-slate-100 px-3 py-1 font-mono text-[11px] font-bold text-slate-600 sm:inline-block">
+            <div className="flex items-center gap-2">
+              <span className="hidden rounded-full bg-blue-50 px-3 py-1 font-mono text-[11px] font-bold text-[#0A2568] sm:inline-block">
                 {data.profile.student_code}
               </span>
-              <button
-                type="button"
-                onClick={() => setTab('tests')}
-                className="hidden min-h-[38px] items-center rounded-full bg-[#007AFF] px-4 text-xs font-bold text-white shadow-2xs transition hover:bg-[#0066D6] sm:inline-flex"
+              <div
+                title={data.profile.full_name}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A2568] text-xs font-extrabold text-white shadow-2xs"
               >
-                My Tests →
-              </button>
+                {(data.profile.full_name || 'S')
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() || '')
+                  .join('')}
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((p) => !p)}
-                className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-[#0F172A] shadow-2xs lg:hidden"
+                className="min-h-[36px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-[#0F172A] shadow-2xs lg:hidden"
               >
                 Menu
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmLogout(true)}
-                className="hidden min-h-[38px] rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex sm:items-center lg:hidden"
-              >
-                Logout
               </button>
             </div>
           </div>
@@ -651,9 +658,10 @@ export function MtStudentDashboard({
           {/* 1. HOME                                                        */}
           {/* ============================================================== */}
           {tab === 'home' ? (
-            <div className="space-y-6">
+            <div className="space-y-5">
+              {/* 1. Hero Welcome Banner */}
               {data.activeAttempt ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-300 bg-amber-50 p-5 shadow-xs sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-300 bg-amber-50 p-5 shadow-sm sm:p-6">
                   <div>
                     <p className="text-xs font-bold text-amber-900 uppercase">Exam in Progress</p>
                     <p className="mt-0.5 text-lg font-extrabold text-[#0F172A]">
@@ -668,101 +676,267 @@ export function MtStudentDashboard({
                   </Link>
                 </div>
               ) : (
-                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1F3A] via-[#13325C] to-[#007AFF] p-6 text-white shadow-md sm:p-7">
-                  <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-                    <div>
-                      <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-xs">
-                        Exam Readiness Hub
-                      </span>
-                      <h2 className="mt-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
-                        {data.purchasedTests.length > 0
-                          ? `You have ${data.purchasedTests.length} unlocked test${data.purchasedTests.length === 1 ? '' : 's'} ready`
-                          : 'Ready for your next NORCET / Nursing Mock Test?'}
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A2568] via-[#0E44A8] to-[#1A73E8] p-5 text-white shadow-md sm:p-7">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="max-w-xl">
+                      <p className="text-sm font-medium text-blue-100">Hello,</p>
+                      <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                        {data.profile.full_name || firstName} 👋
                       </h2>
-                      <p className="mt-1 text-xs text-white/80 sm:text-sm">
-                        {data.stats.bestRank
-                          ? `Current Best Rank: #${data.stats.bestRank} · ${data.stats.attemptedTestsCount} test(s) attempted`
-                          : 'Attempt timed CBT exams, track all-India rank, and review detailed solutions.'}
+                      <p className="mt-2 text-xs leading-relaxed text-blue-100 sm:text-sm">
+                        Keep Learning. Keep Improving.{' '}
+                        <span className="font-bold text-amber-300">Crack NORCET</span> with Confidence!
                       </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         onClick={() => setTab('tests')}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0B1F3A] shadow-sm transition hover:bg-slate-100"
+                        className="mt-4 inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50"
                       >
-                        Start Mock Test →
+                        Let&apos;s Start →
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setTab('materials')}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/30 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"
+                    </div>
+                    <div className="hidden shrink-0 sm:flex sm:h-28 sm:w-28 sm:items-center sm:justify-center sm:rounded-3xl sm:bg-white/10 sm:backdrop-blur-xs">
+                      <svg
+                        viewBox="0 0 64 64"
+                        fill="none"
+                        className="h-16 w-16 text-white"
+                        aria-hidden="true"
                       >
-                        Study PDFs
-                      </button>
+                        <rect x="26" y="10" width="12" height="32" rx="4" fill="#60A5FA" />
+                        <rect x="16" y="20" width="32" height="12" rx="4" fill="#60A5FA" />
+                        <rect x="12" y="44" width="40" height="10" rx="3" fill="white" fillOpacity="0.9" />
+                      </svg>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* App Quick-Launch Tiles */}
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-                <button
-                  type="button"
-                  onClick={() => setTab('tests')}
-                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#007AFF]/10 text-base text-[#007AFF]">
-                    📝
-                  </span>
-                  <p className="mt-3 text-xl font-extrabold text-[#0F172A]">
-                    {data.stats.availableTestsCount}
-                  </p>
-                  <p className="text-xs font-semibold text-slate-500">Available Tests</p>
-                </button>
+              {/* 2. 6-Card Quick Navigation Grid (3x2 on tablet/desktop & standard mobile, 2x3 on tiny 320px) */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                {[
+                  {
+                    title: 'Mock Tests',
+                    sub: 'Attempt & Analyze',
+                    bg: 'bg-blue-50 text-[#0E44A8]',
+                    icon: '📋',
+                    onClick: () => setTab('tests'),
+                  },
+                  {
+                    title: 'Study PDFs',
+                    sub: 'Notes & Answer Keys',
+                    bg: 'bg-sky-50 text-sky-700',
+                    icon: '📚',
+                    onClick: () => setTab('materials'),
+                  },
+                  {
+                    title: 'Pay History',
+                    sub: 'View Transactions',
+                    bg: 'bg-indigo-50 text-indigo-700',
+                    icon: '💳',
+                    onClick: () => setTab('payments'),
+                  },
+                  {
+                    title: 'Profile',
+                    sub: 'Manage Account',
+                    bg: 'bg-blue-50 text-[#0A2568]',
+                    icon: '👤',
+                    onClick: () => setTab('profile'),
+                  },
+                  {
+                    title: 'Offers',
+                    sub: 'Unlock Combo Deals',
+                    bg: 'bg-amber-50 text-amber-700',
+                    icon: '🎁',
+                    onClick: () => setTab('tests'),
+                  },
+                ].map((card) => (
+                  <button
+                    key={card.title}
+                    type="button"
+                    onClick={card.onClick}
+                    className="group flex flex-col justify-between rounded-2xl border border-blue-100/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#1A73E8]/50 hover:shadow-md sm:p-4"
+                  >
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg ${card.bg}`}
+                    >
+                      {card.icon}
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-extrabold text-[#0F172A]">
+                          {card.title}
+                        </p>
+                        <p className="truncate text-[11px] font-medium text-slate-500">
+                          {card.sub}
+                        </p>
+                      </div>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-[#1A73E8] transition group-hover:bg-[#1A73E8] group-hover:text-white">
+                        ›
+                      </span>
+                    </div>
+                  </button>
+                ))}
 
-                <button
-                  type="button"
-                  onClick={() => setTab('tests')}
-                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
+                <a
+                  href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20I%20need%20help%20with%20my%20mock%20test."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col justify-between rounded-2xl border border-blue-100/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#1A73E8]/50 hover:shadow-md sm:p-4"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-base text-emerald-700">
-                    🎯
-                  </span>
-                  <p className="mt-3 text-xl font-extrabold text-[#007AFF]">
-                    {data.stats.purchasedTestsCount}
-                  </p>
-                  <p className="text-xs font-semibold text-slate-500">Unlocked Tests</p>
-                </button>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-700">
+                    🎧
+                  </div>
+                  <div className="mt-3 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-[#0F172A]">Support</p>
+                      <p className="truncate text-[11px] font-medium text-slate-500">
+                        Get Help Anytime
+                      </p>
+                    </div>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-[#1A73E8] transition group-hover:bg-[#1A73E8] group-hover:text-white">
+                      ›
+                    </span>
+                  </div>
+                </a>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() => setTab('materials')}
-                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-base text-amber-700">
-                    📚
-                  </span>
-                  <p className="mt-3 text-xl font-extrabold text-[#0F172A]">
-                    {data.stats.attemptedTestsCount}
-                  </p>
-                  <p className="text-xs font-semibold text-slate-500">Tests Attempted</p>
-                </button>
+              {/* 3. 4-Metric Horizontal Stats Strip (Accuracy Ring + Attempted + Highest Score + Best Rank) */}
+              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-blue-100/90 bg-white p-4 shadow-2xs sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
+                <div className="flex flex-col items-center justify-center text-center">
+                  <div className="relative flex h-14 w-14 items-center justify-center">
+                    <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r="24"
+                        fill="none"
+                        stroke="#E2E8F0"
+                        strokeWidth="5"
+                      />
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r="24"
+                        fill="none"
+                        stroke="#1A73E8"
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray="150.8"
+                        strokeDashoffset={
+                          150.8 -
+                          (150.8 * Math.min(100, Math.max(0, data.performance.overallAccuracy))) /
+                            100
+                        }
+                      />
+                    </svg>
+                    <span className="absolute text-xs font-extrabold text-[#0F172A]">
+                      {data.performance.overallAccuracy}%
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] font-semibold text-slate-500">Accuracy</p>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => setTab('payments')}
-                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-base text-indigo-700">
-                    🏆
-                  </span>
-                  <p className="mt-3 text-xl font-extrabold text-[#0D7A5F]">
+                <div className="flex flex-col items-center justify-center text-center sm:pl-3">
+                  <span className="text-lg">📄</span>
+                  <p className="mt-1 text-base font-extrabold text-[#0F172A]">
+                    {data.stats.attemptedTestsCount}/
+                    {data.stats.availableTestsCount + data.stats.purchasedTestsCount}
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-500">Tests Attempted</p>
+                </div>
+
+                <div className="flex flex-col items-center justify-center text-center sm:pl-3">
+                  <span className="text-lg">⭐</span>
+                  <p className="mt-1 text-base font-extrabold text-[#0F172A]">
+                    {data.performance.highestMarks}
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-500">Highest Score</p>
+                </div>
+
+                <div className="flex flex-col items-center justify-center text-center sm:pl-3">
+                  <span className="text-lg">🏆</span>
+                  <p className="mt-1 text-base font-extrabold text-[#0E44A8]">
                     {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
                   </p>
-                  <p className="text-xs font-semibold text-slate-500">Best Rank</p>
-                </button>
+                  <p className="text-[11px] font-semibold text-slate-500">Best Rank</p>
+                </div>
               </div>
+
+              {/* 4. Featured / Next Test Spotlight Banner */}
+              {(() => {
+                const featuredUnlocked = data.purchasedTests[0];
+                const featuredAvail = data.availableTests.find((t) => t.category !== 'NORCET PYQ') ?? data.availableTests[0];
+                const spotlight = featuredUnlocked ?? featuredAvail;
+                if (!spotlight) return null;
+                const isUnlocked = Boolean(featuredUnlocked);
+                return (
+                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A2568] via-[#0E44A8] to-[#1A73E8] p-5 text-white shadow-md sm:p-6">
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                      <div>
+                        <span className="inline-block rounded-lg bg-white/15 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase">
+                          {isUnlocked ? 'Unlocked & Ready' : 'Featured Mock Test'}
+                        </span>
+                        <h3 className="mt-2 text-lg font-extrabold tracking-tight sm:text-xl">
+                          {spotlight.title}
+                        </h3>
+                        <p className="mt-1 text-xs text-blue-100">
+                          {spotlight.question_count} Questions · {spotlight.duration_min} Mins ·{' '}
+                          {spotlight.max_marks} Marks
+                        </p>
+                        <div className="mt-4">
+                          {isUnlocked ? (
+                            <Link
+                              href={`/mock-tests/exam/${spotlight.slug}`}
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50"
+                            >
+                              Start Now →
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setTab('tests')}
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50"
+                            >
+                              Unlock &amp; Start →
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="hidden shrink-0 sm:flex sm:h-24 sm:w-24 sm:items-center sm:justify-center sm:rounded-full sm:bg-white/10">
+                        <span className="text-4xl" aria-hidden="true">
+                          🎯
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 5. Special Offers Banner */}
+              {(data.offers ?? []).length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-[#FFF8E7] via-[#FFFDF7] to-[#FEF3C7] p-4 shadow-2xs sm:px-6">
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-xl bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-[#0A2568] uppercase shadow-2xs">
+                      👑 Special Offer
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold text-[#0F172A] sm:text-sm">
+                        {data.offers![0].title} — ₹{Math.round(data.offers![0].price_paise / 100)}
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Unlock all {data.offers![0].tests.length} papers together in one bundle
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('tests')}
+                    className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[#0A2568] px-4 text-xs font-bold text-white transition hover:bg-[#0E44A8]"
+                  >
+                    Explore Offers →
+                  </button>
+                </div>
+              ) : null}
 
               {/* Ready to Attempt (Top Unlocked Tests) */}
               {data.purchasedTests.length > 0 ? (
