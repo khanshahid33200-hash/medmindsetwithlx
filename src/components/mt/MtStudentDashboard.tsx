@@ -19,15 +19,21 @@ import {
   FileText,
   Gift,
   Home,
-  Loader2,
   LogOut,
   Menu,
   Play,
-  Search,
   Sparkles,
   User,
   X,
 } from 'lucide-react';
+import { AnimatedToggle } from '@/components/ui/AnimatedToggle';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
+import { HoldToConfirm } from '@/components/ui/HoldToConfirm';
+import { MagneticButton } from '@/components/ui/MagneticButton';
+import { OriginAwareMenu } from '@/components/ui/OriginAwareMenu';
+import { ProgressButton } from '@/components/ui/ProgressButton';
+import { SkeletonBlock, SkeletonHandoff } from '@/components/ui/SkeletonHandoff';
+import { VelocityTiltCard } from '@/components/ui/VelocityTiltCard';
 import { PDF_CATEGORIES, type PdfResource } from '@/types/database';
 
 type SidebarTab = 'home' | 'tests' | 'materials' | 'payments' | 'profile';
@@ -197,8 +203,17 @@ export function MtStudentDashboard({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<SidebarTab>('home');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [examFocusMode, setExamFocusMode] = useState(true);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = localStorage.getItem('mm_focus_mode');
+        if (saved !== null) setExamFocusMode(saved === '1');
+      } catch {}
+    });
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -707,46 +722,38 @@ export function MtStudentDashboard({
                   .map((w) => w[0]?.toUpperCase() || '')
                   .join('')}
               </button>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((p) => !p)}
-                aria-label="Toggle menu"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F172A] shadow-2xs lg:hidden"
-              >
-                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-              </button>
+              <OriginAwareMenu
+                align="right"
+                className="lg:hidden"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-label="Toggle menu"
+                    aria-expanded={open}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F172A] shadow-2xs transition hover:border-blue-300"
+                  >
+                    {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                  </button>
+                )}
+                items={[
+                  ...SIDEBAR_ITEMS.map((item) => ({
+                    id: item.id,
+                    label: item.label,
+                    active: tab === item.id,
+                    onSelect: () => setTab(item.id),
+                  })),
+                  {
+                    id: 'logout',
+                    label: 'LOGOUT',
+                    danger: true,
+                    icon: <LogOut className="h-3.5 w-3.5" />,
+                    onSelect: () => setConfirmLogout(true),
+                  },
+                ]}
+              />
             </div>
           </div>
-
-          {mobileMenuOpen ? (
-            <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 lg:hidden">
-              {SIDEBAR_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`block min-h-[40px] w-full rounded-lg px-3 text-left text-xs font-bold ${
-                    tab === item.id ? 'bg-[#007AFF] text-white' : 'text-slate-700'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setConfirmLogout(true);
-                }}
-                className="block min-h-[40px] w-full rounded-lg px-3 text-left text-xs font-bold text-rose-700"
-              >
-                LOGOUT
-              </button>
-            </div>
-          ) : null}
         </header>
 
         <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-8 sm:py-6">
@@ -802,14 +809,13 @@ export function MtStudentDashboard({
                       <span className="hidden sm:inline">Keep Learning. Keep Improving. </span>
                       <span className="font-bold text-amber-300">Crack NORCET</span> with Confidence!
                     </p>
-                    <button
-                      type="button"
+                    <MagneticButton
                       onClick={() => setTab('tests')}
-                      className="mt-2.5 inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white px-4 text-[11px] font-extrabold text-[#0A2568] shadow-md transition hover:bg-blue-50 active:scale-95 sm:mt-4 sm:min-h-[42px] sm:px-6 sm:text-xs"
+                      className="mt-2.5 inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white px-4 text-[11px] font-extrabold text-[#0A2568] shadow-md transition hover:bg-blue-50 sm:mt-4 sm:min-h-[42px] sm:px-6 sm:text-xs"
                     >
                       <span>Let&apos;s Start</span>
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                    </MagneticButton>
                   </div>
 
                   {/* 3D Medical Illustration */}
@@ -1071,20 +1077,56 @@ export function MtStudentDashboard({
                     onClick: () => setTab('tests'),
                   },
                 ].map((card) => (
-                  <button
-                    key={card.title}
-                    type="button"
-                    onClick={card.onClick}
-                    className={`group relative flex flex-col justify-between overflow-hidden rounded-[22px] border bg-white p-3.5 text-left shadow-[0_10px_24px_-8px_rgba(15,43,107,0.10)] transition-all duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-[0.97] sm:p-4 ${card.cardCls}`}
-                  >
-                    <div
-                      className={`pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br ${card.glowCls} to-transparent opacity-80`}
-                    />
-                    <div
-                      className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 ${card.haloCls}`}
+                  <VelocityTiltCard key={card.title} className="h-full">
+                    <button
+                      type="button"
+                      onClick={card.onClick}
+                      className={`group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[22px] border bg-white p-3.5 text-left shadow-[0_10px_24px_-8px_rgba(15,43,107,0.10)] transition-all duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-[0.97] sm:p-4 ${card.cardCls}`}
                     >
+                      <div
+                        className={`pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br ${card.glowCls} to-transparent opacity-80`}
+                      />
+                      <div
+                        className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 ${card.haloCls}`}
+                      >
+                        <Image
+                          src={card.iconSrc}
+                          alt=""
+                          width={36}
+                          height={36}
+                          className="h-9 w-9 object-contain drop-shadow-[0_4px_8px_rgba(15,43,107,0.18)]"
+                        />
+                      </div>
+                      <div className="relative z-10 mt-3 flex items-end justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-extrabold text-[#0F172A] sm:text-sm">
+                            {card.title}
+                          </p>
+                          <p className="truncate text-[11px] font-medium text-slate-500">
+                            {card.sub}
+                          </p>
+                        </div>
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors ${card.chevronCls}`}
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </button>
+                  </VelocityTiltCard>
+                ))}
+
+                <VelocityTiltCard className="h-full">
+                  <a
+                    href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20I%20need%20help%20with%20my%20mock%20test."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[22px] border border-teal-100/90 bg-white p-3.5 text-left shadow-[0_10px_24px_-8px_rgba(15,43,107,0.10)] transition-all duration-200 hover:-translate-y-1 hover:border-teal-300 hover:shadow-lg hover:shadow-teal-500/15 active:scale-[0.97] sm:p-4"
+                  >
+                    <div className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br from-teal-500/10 to-transparent opacity-80" />
+                    <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 ring-1 ring-teal-100 transition-transform duration-200 group-hover:scale-110">
                       <Image
-                        src={card.iconSrc}
+                        src="/icons/3d/headphone_3d.png"
                         alt=""
                         width={36}
                         height={36}
@@ -1094,51 +1136,18 @@ export function MtStudentDashboard({
                     <div className="relative z-10 mt-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-extrabold text-[#0F172A] sm:text-sm">
-                          {card.title}
+                          Support
                         </p>
                         <p className="truncate text-[11px] font-medium text-slate-500">
-                          {card.sub}
+                          Get Help Anytime
                         </p>
                       </div>
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors ${card.chevronCls}`}
-                      >
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-600 group-hover:text-white">
                         <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
-                  </button>
-                ))}
-
-                <a
-                  href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20I%20need%20help%20with%20my%20mock%20test."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-teal-100/90 bg-white p-3.5 text-left shadow-[0_10px_24px_-8px_rgba(15,43,107,0.10)] transition-all duration-200 hover:-translate-y-1 hover:border-teal-300 hover:shadow-lg hover:shadow-teal-500/15 active:scale-[0.97] sm:p-4"
-                >
-                  <div className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br from-teal-500/10 to-transparent opacity-80" />
-                  <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 ring-1 ring-teal-100 transition-transform duration-200 group-hover:scale-110">
-                    <Image
-                      src="/icons/3d/headphone_3d.png"
-                      alt=""
-                      width={36}
-                      height={36}
-                      className="h-9 w-9 object-contain drop-shadow-[0_4px_8px_rgba(15,43,107,0.18)]"
-                    />
-                  </div>
-                  <div className="relative z-10 mt-3 flex items-end justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-extrabold text-[#0F172A] sm:text-sm">
-                        Support
-                      </p>
-                      <p className="truncate text-[11px] font-medium text-slate-500">
-                        Get Help Anytime
-                      </p>
-                    </div>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-600 group-hover:text-white">
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </a>
+                  </a>
+                </VelocityTiltCard>
               </div>
 
               {/* 3. Unified 4-Metric Horizontal Stats Strip */}
@@ -1275,31 +1284,26 @@ export function MtStudentDashboard({
                     </p>
                   </div>
                   {!historyLoaded ? (
-                    <button
-                      type="button"
-                      disabled={loadingHistory}
+                    <ProgressButton
+                      state={loadingHistory ? 'loading' : 'idle'}
+                      idleLabel="Show Test History"
+                      loadingLabel="Loading History..."
                       onClick={() => void loadHistory()}
-                      className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-5 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95 active:scale-95 disabled:opacity-80"
-                    >
-                      {loadingHistory ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>Loading History...</span>
-                        </>
-                      ) : (
-                        <span>Show Test History</span>
-                      )}
-                    </button>
+                    />
                   ) : null}
                 </div>
 
-                {loadingHistory ? (
-                  <div className="mt-4 animate-pulse space-y-2.5">
-                    {[1, 2, 3].map((n) => (
-                      <div key={n} className="h-12 rounded-xl bg-slate-100" />
-                    ))}
-                  </div>
-                ) : !historyLoaded ? null : data.recentTestPerformance.length === 0 ? (
+                <SkeletonHandoff
+                  loading={loadingHistory}
+                  skeleton={
+                    <div className="mt-4 space-y-2.5">
+                      <SkeletonBlock className="h-12 w-full rounded-xl" />
+                      <SkeletonBlock className="h-12 w-full rounded-xl" />
+                      <SkeletonBlock className="h-12 w-full rounded-xl" />
+                    </div>
+                  }
+                >
+                  {!historyLoaded ? null : data.recentTestPerformance.length === 0 ? (
                   <p className="mt-3 text-sm text-slate-500">
                     You haven&apos;t completed any mock tests yet. Visit{' '}
                     <button
@@ -1364,6 +1368,7 @@ export function MtStudentDashboard({
                     </table>
                   </div>
                 )}
+                </SkeletonHandoff>
               </div>
 
               {/* C. Performance Overview (shown after history is loaded) */}
@@ -1626,16 +1631,14 @@ export function MtStudentDashboard({
                 </div>
 
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-blue-200" />
-                    <input
-                      type="search"
-                      value={pdfQuery}
-                      onChange={(e) => setPdfQuery(e.target.value)}
-                      placeholder="Search study PDFs by title..."
-                      className="h-10 w-full rounded-full border border-white/25 bg-white/15 pr-4 pl-10 text-xs font-medium text-white placeholder:text-blue-200 focus:border-white focus:bg-white/20 focus:outline-none sm:text-sm"
-                    />
-                  </div>
+                  <ExpandableSearch
+                    value={pdfQuery}
+                    onChange={setPdfQuery}
+                    placeholder="Search study PDFs by title..."
+                    tone="dark"
+                    defaultExpanded
+                    className="flex-1"
+                  />
                   <select
                     value={pdfCategory}
                     onChange={(e) => setPdfCategory(e.target.value)}
@@ -1746,13 +1749,17 @@ export function MtStudentDashboard({
               </div>
 
               <div className="rounded-[22px] border border-blue-100/80 bg-white p-4 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6">
-                {!paymentsLoaded ? (
-                  <div className="animate-pulse space-y-3 py-2">
-                    {[1, 2, 3, 4].map((n) => (
-                      <div key={n} className="h-14 rounded-xl bg-slate-100" />
-                    ))}
-                  </div>
-                ) : data.paymentHistory.length === 0 ? (
+                <SkeletonHandoff
+                  loading={!paymentsLoaded}
+                  skeleton={
+                    <div className="space-y-3 py-2">
+                      <SkeletonBlock className="h-14 w-full rounded-xl" />
+                      <SkeletonBlock className="h-14 w-full rounded-xl" />
+                      <SkeletonBlock className="h-14 w-full rounded-xl" />
+                    </div>
+                  }
+                >
+                {data.paymentHistory.length === 0 ? (
                   <p className="py-6 text-center text-sm font-medium text-slate-500">
                     No transactions found yet.
                   </p>
@@ -1884,6 +1891,7 @@ export function MtStudentDashboard({
                     </div>
                   </>
                 )}
+                </SkeletonHandoff>
               </div>
             </div>
           ) : null}
@@ -2039,21 +2047,39 @@ export function MtStudentDashboard({
                   </div>
                 </div>
 
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                  <AnimatedToggle
+                    id="exam-focus-toggle"
+                    checked={examFocusMode}
+                    onChange={(next) => {
+                      setExamFocusMode(next);
+                      try {
+                        localStorage.setItem('mm_focus_mode', next ? '1' : '0');
+                      } catch {}
+                    }}
+                    label="Exam Focus & Timer Alerts"
+                    description="Keep distraction-free fullscreen reminders active during live CBT tests."
+                  />
+                </div>
+
                 <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4">
-                  <button
+                  <ProgressButton
                     type="submit"
-                    disabled={savingProfile}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-7 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 disabled:opacity-70"
-                  >
-                    {savingProfile ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <span>Save Profile</span>
-                    )}
-                  </button>
+                    state={
+                      savingProfile
+                        ? 'loading'
+                        : profileMsg?.ok
+                          ? 'success'
+                          : profileMsg && !profileMsg.ok
+                            ? 'error'
+                            : 'idle'
+                    }
+                    idleLabel="Save Profile"
+                    loadingLabel="Saving..."
+                    successLabel="Saved!"
+                    errorLabel="Save Failed"
+                    className="min-h-[44px] px-7 text-sm"
+                  />
                   <button
                     type="button"
                     onClick={() => setConfirmLogout(true)}
@@ -2201,13 +2227,14 @@ export function MtStudentDashboard({
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="rounded-full bg-rose-600 px-5 py-2 text-xs font-semibold text-white"
-              >
-                Yes, Logout
-              </button>
+              <HoldToConfirm
+                label="Hold to Logout"
+                holdingLabel="Keep Holding..."
+                confirmedLabel="Signing Out..."
+                durationMs={950}
+                onConfirm={() => handleLogout()}
+                className="bg-rose-600 text-white hover:bg-rose-700"
+              />
             </div>
           </div>
         </div>

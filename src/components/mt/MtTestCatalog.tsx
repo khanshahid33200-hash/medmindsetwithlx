@@ -1,7 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
+import { GlidingTabs } from '@/components/ui/GlidingTabs';
+import { LiquidHeart } from '@/components/ui/LiquidHeart';
 
 export interface MtCatalogItem {
   id: string;
@@ -75,6 +78,26 @@ export function MtTestCatalog({
   const [activeBundle, setActiveBundle] = useState<MtCatalogItem | null>(null);
   const [selectedPyqId, setSelectedPyqId] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const raw = localStorage.getItem('mm_fav_tests');
+        if (raw) setLikedIds(JSON.parse(raw) as Record<string, boolean>);
+      } catch {}
+    });
+  }, []);
+
+  function toggleLike(id: string) {
+    setLikedIds((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('mm_fav_tests', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
 
   const bundleOffers = useMemo(
     () =>
@@ -363,25 +386,14 @@ export function MtTestCatalog({
   // ============================================================================
   return (
     <div className="space-y-6">
-      {/* iOS Search Bar */}
-      <div className="relative">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input
-          type="search"
+      {/* Expandable Search Bar */}
+      <div className="flex items-center justify-between gap-3">
+        <ExpandableSearch
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
           placeholder="Search Tests"
-          className="h-11 w-full rounded-full border border-slate-200/80 bg-[#F2F4F7] pr-4 pl-10 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#007AFF] focus:bg-white focus:outline-none"
+          defaultExpanded
+          className="w-full"
         />
       </div>
 
@@ -446,66 +458,28 @@ export function MtTestCatalog({
           ) : null}
         </div>
 
-        {/* Sub-Tabs: ALL TESTS | PURCHASED | BUNDLE */}
-        <div className="flex flex-wrap items-center gap-5 border-b border-slate-200/80 text-xs font-bold tracking-wide">
-          <button
-            type="button"
-            onClick={() => {
-              setTopTab('all');
-              setPillFilter('all');
-            }}
-            className={`relative pb-2.5 transition-colors ${
-              topTab === 'all' && pillFilter === 'all'
-                ? 'text-[#007AFF]'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            ALL TESTS
-            {topTab === 'all' && pillFilter === 'all' ? (
-              <span className="absolute right-0 -bottom-px left-0 h-0.5 rounded-full bg-[#007AFF]" />
-            ) : null}
-          </button>
-
-          {showPurchasedFilter ? (
-            <button
-              type="button"
-              onClick={() => {
-                setTopTab('all');
-                setPillFilter('purchased');
-              }}
-              className={`relative pb-2.5 transition-colors ${
-                topTab === 'all' && pillFilter === 'purchased'
-                  ? 'text-[#007AFF]'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              PURCHASED ({items.filter((i) => i.owned && !i.isBundle).length})
-              {topTab === 'all' && pillFilter === 'purchased' ? (
-                <span className="absolute right-0 -bottom-px left-0 h-0.5 rounded-full bg-[#007AFF]" />
-              ) : null}
-            </button>
-          ) : null}
-
-          {primaryBundle ? (
-            <button
-              type="button"
-              onClick={() => {
-                setTopTab('all');
-                setPillFilter('bundle');
-              }}
-              className={`relative pb-2.5 transition-colors ${
-                topTab === 'all' && pillFilter === 'bundle'
-                  ? 'text-[#007AFF]'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              BUNDLE
-              {topTab === 'all' && pillFilter === 'bundle' ? (
-                <span className="absolute right-0 -bottom-px left-0 h-0.5 rounded-full bg-[#007AFF]" />
-              ) : null}
-            </button>
-          ) : null}
-        </div>
+        {/* Gliding Sub-Tabs: ALL TESTS | PURCHASED | BUNDLE */}
+        <GlidingTabs
+          layoutId="catalog-sub-tabs"
+          activeId={topTab === 'attempted' ? 'all' : pillFilter}
+          onChange={(id) => {
+            setTopTab('all');
+            setPillFilter(id);
+          }}
+          tabs={[
+            { id: 'all', label: 'ALL TESTS' },
+            ...(showPurchasedFilter
+              ? [
+                  {
+                    id: 'purchased' as const,
+                    label: 'PURCHASED',
+                    badge: items.filter((i) => i.owned && !i.isBundle).length,
+                  },
+                ]
+              : []),
+            ...(primaryBundle ? [{ id: 'bundle' as const, label: 'BUNDLE' }] : []),
+          ]}
+        />
       </div>
 
       {/* Test Cards Grid (iOS Rounded White Cards) */}
@@ -530,7 +504,7 @@ export function MtTestCatalog({
                 }`}
               >
                 <div className="p-4">
-                  {/* Category + Price Badges */}
+                  {/* Category + Favorite Heart + Price Badges */}
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
@@ -542,15 +516,22 @@ export function MtTestCatalog({
                       {item.isBundle ? 'PREVIOUS YEAR' : item.category}
                     </span>
 
-                    {canStart ? (
-                      <span className="rounded-full bg-[#007AFF]/10 px-2.5 py-0.5 text-[10px] font-extrabold text-[#007AFF]">
-                        {item.owned ? 'UNLOCKED' : 'FREE'}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-[#007AFF] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                        ₹{priceRupees}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      <LiquidHeart
+                        liked={Boolean(likedIds[item.id])}
+                        onToggle={() => toggleLike(item.id)}
+                        ariaLabel={`Bookmark ${item.title}`}
+                      />
+                      {canStart ? (
+                        <span className="rounded-full bg-[#007AFF]/10 px-2.5 py-0.5 text-[10px] font-extrabold text-[#007AFF]">
+                          {item.owned ? 'UNLOCKED' : 'FREE'}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-[#007AFF] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                          ₹{priceRupees}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Card Title */}
