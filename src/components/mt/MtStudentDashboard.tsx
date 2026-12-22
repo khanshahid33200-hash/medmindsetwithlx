@@ -564,7 +564,17 @@ export function MtStudentDashboard({
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="hidden rounded-full bg-slate-100 px-3 py-1 font-mono text-[11px] font-bold text-slate-600 sm:inline-block">
+                {data.profile.student_code}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTab('tests')}
+                className="hidden min-h-[38px] items-center rounded-full bg-[#007AFF] px-4 text-xs font-bold text-white shadow-2xs transition hover:bg-[#0066D6] sm:inline-flex"
+              >
+                My Tests →
+              </button>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((p) => !p)}
@@ -642,47 +652,117 @@ export function MtStudentDashboard({
           {/* ============================================================== */}
           {tab === 'home' ? (
             <div className="space-y-6">
-              {/* Quick Access Strip (Important Actions on Top) */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setTab('tests')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#007AFF] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#0066D6]"
-                >
-                  Open My Mock Tests →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('materials')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0F172A] shadow-2xs transition hover:bg-slate-50"
-                >
-                  Study Material PDFs
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('payments')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0F172A] shadow-2xs transition hover:bg-slate-50"
-                >
-                  Payment History
-                </button>
-              </div>
-
               {data.activeAttempt ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-300 bg-amber-50 p-5 shadow-xs sm:p-6">
                   <div>
                     <p className="text-xs font-bold text-amber-900 uppercase">Exam in Progress</p>
-                    <p className="mt-0.5 text-base font-bold text-[#0F172A]">
+                    <p className="mt-0.5 text-lg font-extrabold text-[#0F172A]">
                       {data.activeAttempt.test_title}
                     </p>
                   </div>
                   <Link
                     href={`/mock-tests/exam/${data.activeAttempt.test_slug}`}
-                    className="min-h-[44px] inline-flex items-center rounded-full bg-[#007AFF] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#0066D6]"
+                    className="min-h-[44px] inline-flex items-center rounded-full bg-[#007AFF] px-6 text-xs font-bold text-white shadow-sm hover:bg-[#0066D6]"
                   >
                     Resume Test →
                   </Link>
                 </div>
-              ) : null}
+              ) : (
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1F3A] via-[#13325C] to-[#007AFF] p-6 text-white shadow-md sm:p-7">
+                  <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                    <div>
+                      <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-xs">
+                        Exam Readiness Hub
+                      </span>
+                      <h2 className="mt-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+                        {data.purchasedTests.length > 0
+                          ? `You have ${data.purchasedTests.length} unlocked test${data.purchasedTests.length === 1 ? '' : 's'} ready`
+                          : 'Ready for your next NORCET / Nursing Mock Test?'}
+                      </h2>
+                      <p className="mt-1 text-xs text-white/80 sm:text-sm">
+                        {data.stats.bestRank
+                          ? `Current Best Rank: #${data.stats.bestRank} · ${data.stats.attemptedTestsCount} test(s) attempted`
+                          : 'Attempt timed CBT exams, track all-India rank, and review detailed solutions.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setTab('tests')}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0B1F3A] shadow-sm transition hover:bg-slate-100"
+                      >
+                        Start Mock Test →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('materials')}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/30 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"
+                      >
+                        Study PDFs
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* App Quick-Launch Tiles */}
+              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setTab('tests')}
+                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#007AFF]/10 text-base text-[#007AFF]">
+                    📝
+                  </span>
+                  <p className="mt-3 text-xl font-extrabold text-[#0F172A]">
+                    {data.stats.availableTestsCount}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-500">Available Tests</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('tests')}
+                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-base text-emerald-700">
+                    🎯
+                  </span>
+                  <p className="mt-3 text-xl font-extrabold text-[#007AFF]">
+                    {data.stats.purchasedTestsCount}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-500">Unlocked Tests</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('materials')}
+                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-base text-amber-700">
+                    📚
+                  </span>
+                  <p className="mt-3 text-xl font-extrabold text-[#0F172A]">
+                    {data.stats.attemptedTestsCount}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-500">Tests Attempted</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('payments')}
+                  className="flex flex-col items-start rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition hover:border-[#007AFF]/50 hover:shadow-xs"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-base text-indigo-700">
+                    🏆
+                  </span>
+                  <p className="mt-3 text-xl font-extrabold text-[#0D7A5F]">
+                    {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-500">Best Rank</p>
+                </button>
+              </div>
 
               {/* Ready to Attempt (Top Unlocked Tests) */}
               {data.purchasedTests.length > 0 ? (
@@ -727,34 +807,6 @@ export function MtStudentDashboard({
                   </div>
                 </div>
               ) : null}
-
-              {/* A. Dashboard Statistics */}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                  <p className="text-3xl font-extrabold text-[#0F172A]">
-                    {data.stats.availableTestsCount}
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-500">Available Tests</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                  <p className="text-3xl font-extrabold text-[#007AFF]">
-                    {data.stats.purchasedTestsCount}
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-500">Purchased Tests</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                  <p className="text-3xl font-extrabold text-[#0F172A]">
-                    {data.stats.attemptedTestsCount}
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-500">Tests Attempted</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                  <p className="text-3xl font-extrabold text-[#0D7A5F]">
-                    {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-500">Best Rank</p>
-                </div>
-              </div>
 
               {/* B. Test Performance and Ranking (Important Results on Top) */}
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
@@ -830,7 +882,18 @@ export function MtStudentDashboard({
 
               {/* C. Performance Overview */}
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
-                <h2 className="text-base font-extrabold text-[#0F172A]">Performance Overview</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-extrabold text-[#0F172A]">Performance Overview</h2>
+                  <span className="rounded-full bg-[#007AFF]/10 px-3 py-1 text-xs font-bold text-[#007AFF]">
+                    Accuracy: {data.performance.overallAccuracy}%
+                  </span>
+                </div>
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-[#007AFF] transition-all"
+                    style={{ width: `${Math.min(100, Math.max(0, data.performance.overallAccuracy))}%` }}
+                  />
+                </div>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                   <div className="rounded-xl bg-[#F8F9FB] p-3.5">
                     <p className="text-[11px] font-medium text-slate-500">Total Attempted</p>
@@ -1494,6 +1557,36 @@ export function MtStudentDashboard({
           </div>
         </div>
       ) : null}
+      {/* Mobile Translucent Bottom App Bar */}
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/90 px-2 py-1.5 backdrop-blur-lg lg:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+          {[
+            { id: 'home' as const, label: 'Home', icon: '🏠' },
+            { id: 'tests' as const, label: 'Tests', icon: '📝' },
+            { id: 'materials' as const, label: 'PDFs', icon: '📚' },
+            { id: 'payments' as const, label: 'Payments', icon: '💳' },
+            { id: 'profile' as const, label: 'Profile', icon: '👤' },
+          ].map((navItem) => {
+            const active = tab === navItem.id;
+            return (
+              <button
+                key={navItem.id}
+                type="button"
+                onClick={() => setTab(navItem.id)}
+                className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition ${
+                  active ? 'bg-[#007AFF]/10 text-[#007AFF]' : 'text-slate-500'
+                }`}
+              >
+                <span className="text-sm leading-none">{navItem.icon}</span>
+                <span className="mt-1">{navItem.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
