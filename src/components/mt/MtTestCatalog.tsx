@@ -20,6 +20,8 @@ export interface MtCatalogItem {
   attempted?: boolean;
   schedule_label?: string;
   language_label?: string;
+  isBundle?: boolean;
+  bundleTests?: Array<{ id: string; title: string; price_paise: number }>;
 }
 
 interface MtTestCatalogProps {
@@ -60,27 +62,47 @@ export function MtTestCatalog({
   const [topTab, setTopTab] = useState<'all' | 'attempted'>('all');
   const [pillFilter, setPillFilter] = useState<string>('all');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [selectedBundle, setSelectedBundle] = useState<MtCatalogItem | null>(null);
+
+  const hasNorcetPyq = useMemo(
+    () => items.some((i) => i.category === 'NORCET PYQ' || i.isBundle),
+    [items]
+  );
 
   const categories = useMemo(() => {
     const set = new Set<string>();
     for (const item of items) {
-      if (item.category?.trim()) set.add(item.category.trim());
+      const cat = item.category?.trim();
+      if (cat && cat !== 'NORCET PYQ') set.add(cat);
     }
     return Array.from(set);
   }, [items]);
+
+  const allTestsCount = useMemo(
+    () => items.filter((i) => !(i.category === 'NORCET PYQ' && !i.isBundle)).length,
+    [items]
+  );
+
+  const norcetPyqCount = useMemo(
+    () => items.filter((i) => i.category === 'NORCET PYQ' && !i.isBundle).length,
+    [items]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
       if (topTab === 'attempted' && !item.attempted) return false;
-      if (pillFilter === 'purchased' && !item.owned) return false;
+      if (pillFilter === 'all' && item.category === 'NORCET PYQ' && !item.isBundle) return false;
+      if (pillFilter === 'purchased' && (!item.owned || item.isBundle)) return false;
       if (pillFilter === 'free' && item.price_paise !== 0) return false;
-      if (pillFilter === 'live' && item.status === 'closed') return false;
+      if (pillFilter === 'live' && (item.status === 'closed' || (item.category === 'NORCET PYQ' && !item.isBundle))) return false;
+      if (pillFilter === 'NORCET PYQ' && item.category !== 'NORCET PYQ') return false;
       if (
         pillFilter !== 'all' &&
         pillFilter !== 'purchased' &&
         pillFilter !== 'free' &&
         pillFilter !== 'live' &&
+        pillFilter !== 'NORCET PYQ' &&
         item.category !== pillFilter
       ) {
         return false;
@@ -202,8 +224,22 @@ export function MtTestCatalog({
                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
-            All Tests ({items.length})
+            All Tests ({allTestsCount})
           </button>
+
+          {hasNorcetPyq ? (
+            <button
+              type="button"
+              onClick={() => setPillFilter('NORCET PYQ')}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                pillFilter === 'NORCET PYQ'
+                  ? 'bg-[#00B5E2] text-white shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              NORCET ALL PYQ ({norcetPyqCount})
+            </button>
+          ) : null}
 
           {showPurchasedFilter ? (
             <button
@@ -215,7 +251,7 @@ export function MtTestCatalog({
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              Purchased ({items.filter((i) => i.owned).length})
+              Purchased ({items.filter((i) => i.owned && !i.isBundle).length})
             </button>
           ) : null}
 
@@ -310,9 +346,19 @@ export function MtTestCatalog({
                   </div>
 
                   {/* Test Title */}
-                  <h3 className="mt-3 line-clamp-2 min-h-[2.75rem] text-[15px] leading-snug font-bold text-[#0F172A]">
-                    {item.title}
-                  </h3>
+                  {item.isBundle ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBundle(item)}
+                      className="mt-3 line-clamp-2 min-h-[2.75rem] text-left text-[15px] leading-snug font-bold text-[#0F172A] hover:text-[#0099C2]"
+                    >
+                      {item.title}
+                    </button>
+                  ) : (
+                    <h3 className="mt-3 line-clamp-2 min-h-[2.75rem] text-[15px] leading-snug font-bold text-[#0F172A]">
+                      {item.title}
+                    </h3>
+                  )}
 
                   {/* Compact Stats Row */}
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-slate-600">
@@ -328,12 +374,18 @@ export function MtTestCatalog({
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                         <path d="M14 2v6h6" />
                       </svg>
-                      {item.question_count} Questions
+                      {item.isBundle
+                        ? `${item.bundleTests?.length ?? item.question_count} Papers Included`
+                        : `${item.question_count} Questions`}
                     </span>
-                    <span className="text-slate-300">|</span>
-                    <span>{item.duration_min} Mins.</span>
-                    <span className="text-slate-300">|</span>
-                    <span>{item.max_marks} Marks</span>
+                    {!item.isBundle ? (
+                      <>
+                        <span className="text-slate-300">|</span>
+                        <span>{item.duration_min} Mins.</span>
+                        <span className="text-slate-300">|</span>
+                        <span>{item.max_marks} Marks</span>
+                      </>
+                    ) : null}
                   </div>
 
                   {/* Schedule / Action Row */}
@@ -353,11 +405,31 @@ export function MtTestCatalog({
                       <span className="truncate">
                         {item.owned && item.purchase_date
                           ? `Unlocked ${formatShortDate(item.purchase_date)}`
-                          : item.schedule_label || item.category || 'Always Available'}
+                          : item.isBundle
+                            ? 'Click to view all papers'
+                            : item.schedule_label || item.category || 'Always Available'}
                       </span>
                     </span>
 
-                    {canStart || !onBuyTest ? (
+                    {item.isBundle ? (
+                      item.owned ? (
+                        <button
+                          type="button"
+                          onClick={() => setPillFilter('NORCET PYQ')}
+                          className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#00B5E2] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0099C2]"
+                        >
+                          Open Papers →
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBundle(item)}
+                          className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#22C55E] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#16A34A]"
+                        >
+                          View &amp; Buy ₹{priceRupees}
+                        </button>
+                      )
+                    ) : canStart || !onBuyTest ? (
                       <Link
                         href={`/mock-tests/exam/${item.slug}`}
                         className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#00B5E2] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0099C2]"
@@ -422,6 +494,86 @@ export function MtTestCatalog({
           })}
         </div>
       )}
+
+      {selectedBundle ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
+              <div>
+                <span className="rounded-full bg-[#EDF7F4] px-2.5 py-0.5 text-[10px] font-bold text-[#095C47] uppercase">
+                  Bundle Offer · {selectedBundle.bundleTests?.length ?? 0} Papers
+                </span>
+                <h3 className="mt-1.5 text-lg font-extrabold text-[#0B1F3A]">
+                  {selectedBundle.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBundle(null)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+              {selectedBundle.description ? (
+                <p className="text-xs leading-relaxed text-[#486581]">
+                  {selectedBundle.description}
+                </p>
+              ) : null}
+
+              <div>
+                <p className="text-xs font-bold text-[#0B1F3A] uppercase">
+                  Included Mock Tests ({selectedBundle.bundleTests?.length ?? 0})
+                </p>
+                <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50">
+                  {(selectedBundle.bundleTests ?? []).map((bt, idx) => (
+                    <li
+                      key={bt.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    >
+                      <span className="font-semibold text-[#0B1F3A]">
+                        {idx + 1}. {bt.title}
+                      </span>
+                      <span className="shrink-0 text-[11px] font-semibold text-[#0D7A5F]">
+                        Included
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+              <div>
+                <p className="text-[11px] font-semibold text-[#627D98] uppercase">
+                  One-Time Bundle Price
+                </p>
+                <p className="text-2xl font-extrabold text-[#0B1F3A]">
+                  ₹{Math.round(selectedBundle.price_paise / 100)}
+                </p>
+              </div>
+              {onBuyTest ? (
+                <button
+                  type="button"
+                  disabled={buyingTestId === selectedBundle.id}
+                  onClick={() => {
+                    const target = selectedBundle;
+                    setSelectedBundle(null);
+                    onBuyTest(target);
+                  }}
+                  className="min-h-[44px] rounded-full bg-[#0D7A5F] px-6 text-xs font-bold text-white hover:bg-[#095C47] disabled:opacity-60"
+                >
+                  {buyingTestId === selectedBundle.id
+                    ? 'Opening Cashfree...'
+                    : `Pay ₹${Math.round(selectedBundle.price_paise / 100)} & Unlock All →`}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

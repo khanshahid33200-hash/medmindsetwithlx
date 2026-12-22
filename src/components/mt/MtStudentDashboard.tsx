@@ -877,118 +877,92 @@ export function MtStudentDashboard({
                   WhatsApp Support (+91 9587867559)
                 </a>
               </div>
-              {(data.offers ?? []).filter((o) => !o.all_owned).length > 0 ? (
-                <div className="space-y-3 rounded-2xl border border-[#BFE3D8] bg-[#EDF7F4] p-5">
-                  <div>
-                    <p className="text-xs font-bold text-[#095C47] uppercase">
-                      Special Offers &amp; Multi-Test Combos
-                    </p>
-                    <p className="text-xs text-[#243B53]">
-                      Unlock one or multiple mock tests together at a special offer price.
-                    </p>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {(data.offers ?? [])
-                      .filter((o) => !o.all_owned)
-                      .map((o) => (
-                        <div
-                          key={o.id}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-[#BFE3D8] bg-white p-4"
-                        >
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
-                              <h3 className="text-sm font-bold text-[#0B1F3A]">{o.title}</h3>
-                              <span className="shrink-0 rounded-full bg-[#EDF7F4] px-2.5 py-0.5 text-xs font-extrabold text-[#095C47]">
-                                ₹{(o.price_paise / 100).toFixed(0)}
-                              </span>
-                            </div>
-                            {o.description ? (
-                              <p className="mt-1 text-xs text-[#486581]">{o.description}</p>
-                            ) : null}
-                            <p className="mt-2 text-[11px] font-semibold text-[#0D7A5F]">
-                              Includes {o.tests.length} {o.tests.length === 1 ? 'Test' : 'Tests'}:{' '}
-                              {o.tests.map((t) => t.title).join(', ')}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={buyingTestId === o.id}
-                            onClick={() =>
-                              void handleBuyNow({
-                                id: o.id,
-                                slug: o.slug,
-                                title: o.title,
-                                category: 'Offer',
-                                description: o.description,
-                                duration_min: 0,
-                                marks_correct: 0,
-                                marks_negative: 0,
-                                price_paise: o.price_paise,
-                                payment_url: null,
-                                question_count: o.tests.length,
-                                max_marks: 0,
-                                isOffer: true,
-                              })
-                            }
-                            className="min-h-[40px] w-full rounded-full bg-[#0D7A5F] px-4 text-xs font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
-                          >
-                            {buyingTestId === o.id
-                              ? 'Opening Cashfree...'
-                              : `Buy Offer — ₹${(o.price_paise / 100).toFixed(0)}`}
-                          </button>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              ) : null}
               <MtTestCatalog
-              items={[
-                ...data.purchasedTests.map(
-                  (t): MtCatalogItem => ({
-                    id: t.id,
-                    slug: t.slug,
-                    title: t.title,
-                    category: t.category,
-                    duration_min: t.duration_min,
-                    question_count: t.question_count,
-                    max_marks: t.max_marks,
-                    price_paise: 0,
-                    status: t.status,
-                    owned: true,
-                    purchase_type: t.purchase_type,
-                    purchase_date: t.purchase_date,
-                    attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
-                  })
-                ),
-                ...data.availableTests.map(
-                  (t): MtCatalogItem => ({
-                    id: t.id,
-                    slug: t.slug,
-                    title: t.title,
-                    category: t.category,
-                    description: t.description,
-                    duration_min: t.duration_min,
-                    question_count: t.question_count,
-                    max_marks: t.max_marks,
-                    price_paise: t.price_paise,
-                    status: 'published',
-                    owned: false,
-                    attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
-                  })
-                ),
-              ]}
-              heading="My Mock Tests &"
-              highlightWord="Live"
-              subtitle="Attempt your unlocked mock tests, unlock new papers, and compare your all-India ranking."
-              showAttemptedTab
-              showPurchasedFilter
-              buyingTestId={buyingTestId}
-              onBuyTest={(item) => {
-                const found = data.availableTests.find((a) => a.id === item.id);
-                if (found) void handleBuyNow(found);
-              }}
-              emptyMessage="No mock tests match your search or filter."
-            />
+                items={[
+                  ...data.purchasedTests.map(
+                    (t): MtCatalogItem => ({
+                      id: t.id,
+                      slug: t.slug,
+                      title: t.title,
+                      category: t.category,
+                      duration_min: t.duration_min,
+                      question_count: t.question_count,
+                      max_marks: t.max_marks,
+                      price_paise: 0,
+                      status: t.status,
+                      owned: true,
+                      purchase_type: t.purchase_type,
+                      purchase_date: t.purchase_date,
+                      attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
+                    })
+                  ),
+                  ...data.availableTests.map(
+                    (t): MtCatalogItem => ({
+                      id: t.id,
+                      slug: t.slug,
+                      title: t.title,
+                      category: t.category,
+                      description: t.description,
+                      duration_min: t.duration_min,
+                      question_count: t.question_count,
+                      max_marks: t.max_marks,
+                      price_paise: t.price_paise,
+                      status: 'published',
+                      owned: false,
+                      attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
+                    })
+                  ),
+                  ...(data.offers ?? []).map(
+                    (o): MtCatalogItem => ({
+                      id: o.id,
+                      slug: o.slug,
+                      title: o.title,
+                      category: 'NORCET PYQ',
+                      description: o.description,
+                      duration_min: 90,
+                      question_count: o.tests.length,
+                      max_marks: 0,
+                      price_paise: o.price_paise,
+                      status: 'published',
+                      owned: o.all_owned,
+                      isBundle: true,
+                      bundleTests: o.tests,
+                    })
+                  ),
+                ]}
+                heading="My Mock Tests &"
+                highlightWord="Live"
+                subtitle="Attempt your unlocked mock tests, unlock new papers or the NORCET PYQ Bundle, and compare your all-India ranking."
+                showAttemptedTab
+                showPurchasedFilter
+                buyingTestId={buyingTestId}
+                onBuyTest={(item) => {
+                  if (item.isBundle) {
+                    const offer = (data.offers ?? []).find((o) => o.id === item.id);
+                    if (offer) {
+                      void handleBuyNow({
+                        id: offer.id,
+                        slug: offer.slug,
+                        title: offer.title,
+                        category: 'Offer',
+                        description: offer.description,
+                        duration_min: 0,
+                        marks_correct: 0,
+                        marks_negative: 0,
+                        price_paise: offer.price_paise,
+                        payment_url: null,
+                        question_count: offer.tests.length,
+                        max_marks: 0,
+                        isOffer: true,
+                      });
+                    }
+                    return;
+                  }
+                  const found = data.availableTests.find((a) => a.id === item.id);
+                  if (found) void handleBuyNow(found);
+                }}
+                emptyMessage="No mock tests match your search or filter."
+              />
             </div>
           ) : null}
 
