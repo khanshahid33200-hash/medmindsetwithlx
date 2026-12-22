@@ -6,6 +6,19 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
 import { MtTestCatalog, type MtCatalogItem } from '@/components/mt/MtTestCatalog';
+import {
+  BottomNavIcon,
+  IconGoldStar,
+  IconMockTests,
+  IconOffers,
+  IconPayHistory,
+  IconProfile,
+  IconStudyPdfs,
+  IconSupport,
+  IconTargetBullseye,
+  IconTestsBadge,
+  IconTrophy,
+} from '@/components/mt/StudentDashboardIcons';
 import { PDF_CATEGORIES, type PdfResource } from '@/types/database';
 
 type SidebarTab = 'home' | 'tests' | 'materials' | 'payments' | 'profile';
@@ -681,7 +694,7 @@ export function MtStudentDashboard({
                     <div className="max-w-xl">
                       <p className="text-sm font-medium text-blue-100">Hello,</p>
                       <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                        {data.profile.full_name || firstName} 👋
+                        {data.profile.full_name || firstName}
                       </h2>
                       <p className="mt-2 text-xs leading-relaxed text-blue-100 sm:text-sm">
                         Keep Learning. Keep Improving.{' '}
@@ -711,42 +724,55 @@ export function MtStudentDashboard({
                 </div>
               )}
 
-              {/* 2. 6-Card Quick Navigation Grid (3x2 on tablet/desktop & standard mobile, 2x3 on tiny 320px) */}
+              {/* 2. 6-Card Colorful Interactive Quick Navigation Grid */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 {[
                   {
                     title: 'Mock Tests',
                     sub: 'Attempt & Analyze',
-                    bg: 'bg-blue-50 text-[#0E44A8]',
-                    icon: '📋',
+                    cardCls:
+                      'border-blue-200/80 bg-gradient-to-br from-white via-white to-blue-50/70 hover:border-blue-400',
+                    icon: <IconMockTests className="h-10 w-10 drop-shadow-xs" />,
+                    chevronCls: 'bg-blue-100 text-blue-700 group-hover:bg-blue-600 group-hover:text-white',
                     onClick: () => setTab('tests'),
                   },
                   {
                     title: 'Study PDFs',
                     sub: 'Notes & Answer Keys',
-                    bg: 'bg-sky-50 text-sky-700',
-                    icon: '📚',
+                    cardCls:
+                      'border-emerald-200/80 bg-gradient-to-br from-white via-white to-emerald-50/70 hover:border-emerald-400',
+                    icon: <IconStudyPdfs className="h-10 w-10 drop-shadow-xs" />,
+                    chevronCls:
+                      'bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white',
                     onClick: () => setTab('materials'),
                   },
                   {
                     title: 'Pay History',
                     sub: 'View Transactions',
-                    bg: 'bg-indigo-50 text-indigo-700',
-                    icon: '💳',
+                    cardCls:
+                      'border-indigo-200/80 bg-gradient-to-br from-white via-white to-indigo-50/70 hover:border-indigo-400',
+                    icon: <IconPayHistory className="h-10 w-10 drop-shadow-xs" />,
+                    chevronCls:
+                      'bg-indigo-100 text-indigo-700 group-hover:bg-indigo-600 group-hover:text-white',
                     onClick: () => setTab('payments'),
                   },
                   {
                     title: 'Profile',
                     sub: 'Manage Account',
-                    bg: 'bg-blue-50 text-[#0A2568]',
-                    icon: '👤',
+                    cardCls:
+                      'border-sky-200/80 bg-gradient-to-br from-white via-white to-sky-50/70 hover:border-sky-400',
+                    icon: <IconProfile className="h-10 w-10 drop-shadow-xs" />,
+                    chevronCls: 'bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white',
                     onClick: () => setTab('profile'),
                   },
                   {
                     title: 'Offers',
                     sub: 'Unlock Combo Deals',
-                    bg: 'bg-amber-50 text-amber-700',
-                    icon: '🎁',
+                    cardCls:
+                      'border-amber-200/80 bg-gradient-to-br from-white via-white to-amber-50/80 hover:border-amber-400',
+                    icon: <IconOffers className="h-10 w-10 drop-shadow-xs" />,
+                    chevronCls:
+                      'bg-amber-100 text-amber-800 group-hover:bg-amber-500 group-hover:text-white',
                     onClick: () => setTab('tests'),
                   },
                 ].map((card) => (
@@ -754,11 +780,9 @@ export function MtStudentDashboard({
                     key={card.title}
                     type="button"
                     onClick={card.onClick}
-                    className="group flex flex-col justify-between rounded-2xl border border-blue-100/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#1A73E8]/50 hover:shadow-md sm:p-4"
+                    className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] sm:p-4 ${card.cardCls}`}
                   >
-                    <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg ${card.bg}`}
-                    >
+                    <div className="transition-transform duration-200 group-hover:scale-105">
                       {card.icon}
                     </div>
                     <div className="mt-3 flex items-end justify-between gap-2">
@@ -770,7 +794,9 @@ export function MtStudentDashboard({
                           {card.sub}
                         </p>
                       </div>
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-[#1A73E8] transition group-hover:bg-[#1A73E8] group-hover:text-white">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${card.chevronCls}`}
+                      >
                         ›
                       </span>
                     </div>
@@ -781,10 +807,10 @@ export function MtStudentDashboard({
                   href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20I%20need%20help%20with%20my%20mock%20test."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex flex-col justify-between rounded-2xl border border-blue-100/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#1A73E8]/50 hover:shadow-md sm:p-4"
+                  className="group flex flex-col justify-between rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/80 p-3.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md active:scale-[0.98] sm:p-4"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-700">
-                    🎧
+                  <div className="transition-transform duration-200 group-hover:scale-105">
+                    <IconSupport className="h-10 w-10 drop-shadow-xs" />
                   </div>
                   <div className="mt-3 flex items-end justify-between gap-2">
                     <div className="min-w-0">
@@ -793,26 +819,19 @@ export function MtStudentDashboard({
                         Get Help Anytime
                       </p>
                     </div>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-[#1A73E8] transition group-hover:bg-[#1A73E8] group-hover:text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-bold text-teal-700 transition group-hover:bg-teal-600 group-hover:text-white">
                       ›
                     </span>
                   </div>
                 </a>
               </div>
 
-              {/* 3. 4-Metric Horizontal Stats Strip (Accuracy Ring + Attempted + Highest Score + Best Rank) */}
-              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-blue-100/90 bg-white p-4 shadow-2xs sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
+              {/* 3. 4-Metric Horizontal Stats Strip */}
+              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-blue-100/90 bg-white p-4 shadow-sm sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
                 <div className="flex flex-col items-center justify-center text-center">
                   <div className="relative flex h-14 w-14 items-center justify-center">
                     <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-                      <circle
-                        cx="28"
-                        cy="28"
-                        r="24"
-                        fill="none"
-                        stroke="#E2E8F0"
-                        strokeWidth="5"
-                      />
+                      <circle cx="28" cy="28" r="24" fill="none" stroke="#E2E8F0" strokeWidth="5" />
                       <circle
                         cx="28"
                         cy="28"
@@ -837,8 +856,8 @@ export function MtStudentDashboard({
                 </div>
 
                 <div className="flex flex-col items-center justify-center text-center sm:pl-3">
-                  <span className="text-lg">📄</span>
-                  <p className="mt-1 text-base font-extrabold text-[#0F172A]">
+                  <IconTestsBadge className="h-7 w-7" />
+                  <p className="mt-1.5 text-base font-extrabold text-[#0F172A]">
                     {data.stats.attemptedTestsCount}/
                     {data.stats.availableTestsCount + data.stats.purchasedTestsCount}
                   </p>
@@ -846,16 +865,16 @@ export function MtStudentDashboard({
                 </div>
 
                 <div className="flex flex-col items-center justify-center text-center sm:pl-3">
-                  <span className="text-lg">⭐</span>
-                  <p className="mt-1 text-base font-extrabold text-[#0F172A]">
+                  <IconGoldStar className="h-7 w-7" />
+                  <p className="mt-1.5 text-base font-extrabold text-[#0F172A]">
                     {data.performance.highestMarks}
                   </p>
                   <p className="text-[11px] font-semibold text-slate-500">Highest Score</p>
                 </div>
 
                 <div className="flex flex-col items-center justify-center text-center sm:pl-3">
-                  <span className="text-lg">🏆</span>
-                  <p className="mt-1 text-base font-extrabold text-[#0E44A8]">
+                  <IconTrophy className="h-7 w-7" />
+                  <p className="mt-1.5 text-base font-extrabold text-[#0E44A8]">
                     {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
                   </p>
                   <p className="text-[11px] font-semibold text-slate-500">Best Rank</p>
@@ -865,7 +884,9 @@ export function MtStudentDashboard({
               {/* 4. Featured / Next Test Spotlight Banner */}
               {(() => {
                 const featuredUnlocked = data.purchasedTests[0];
-                const featuredAvail = data.availableTests.find((t) => t.category !== 'NORCET PYQ') ?? data.availableTests[0];
+                const featuredAvail =
+                  data.availableTests.find((t) => t.category !== 'NORCET PYQ') ??
+                  data.availableTests[0];
                 const spotlight = featuredUnlocked ?? featuredAvail;
                 if (!spotlight) return null;
                 const isUnlocked = Boolean(featuredUnlocked);
@@ -887,7 +908,7 @@ export function MtStudentDashboard({
                           {isUnlocked ? (
                             <Link
                               href={`/mock-tests/exam/${spotlight.slug}`}
-                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50"
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50 active:scale-[0.98]"
                             >
                               Start Now →
                             </Link>
@@ -895,17 +916,15 @@ export function MtStudentDashboard({
                             <button
                               type="button"
                               onClick={() => setTab('tests')}
-                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50"
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50 active:scale-[0.98]"
                             >
                               Unlock &amp; Start →
                             </button>
                           )}
                         </div>
                       </div>
-                      <div className="hidden shrink-0 sm:flex sm:h-24 sm:w-24 sm:items-center sm:justify-center sm:rounded-full sm:bg-white/10">
-                        <span className="text-4xl" aria-hidden="true">
-                          🎯
-                        </span>
+                      <div className="hidden shrink-0 sm:block">
+                        <IconTargetBullseye className="h-24 w-24 drop-shadow-md" />
                       </div>
                     </div>
                   </div>
@@ -914,10 +933,10 @@ export function MtStudentDashboard({
 
               {/* 5. Special Offers Banner */}
               {(data.offers ?? []).length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-[#FFF8E7] via-[#FFFDF7] to-[#FEF3C7] p-4 shadow-2xs sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-[#FFF7DF] via-[#FFFDF5] to-[#FDE68A]/50 p-4 shadow-sm sm:px-6">
                   <div className="flex items-center gap-3">
-                    <span className="rounded-xl bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-[#0A2568] uppercase shadow-2xs">
-                      👑 Special Offer
+                    <span className="rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#0A2568] uppercase shadow-2xs">
+                      Special Offer
                     </span>
                     <div>
                       <p className="text-xs font-extrabold text-[#0F172A] sm:text-sm">
@@ -931,7 +950,7 @@ export function MtStudentDashboard({
                   <button
                     type="button"
                     onClick={() => setTab('tests')}
-                    className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[#0A2568] px-4 text-xs font-bold text-white transition hover:bg-[#0E44A8]"
+                    className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[#0A2568] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#0E44A8] active:scale-[0.98]"
                   >
                     Explore Offers →
                   </button>
@@ -1738,11 +1757,11 @@ export function MtStudentDashboard({
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {[
-            { id: 'home' as const, label: 'Home', icon: '🏠' },
-            { id: 'tests' as const, label: 'Tests', icon: '📝' },
-            { id: 'materials' as const, label: 'PDFs', icon: '📚' },
-            { id: 'payments' as const, label: 'Payments', icon: '💳' },
-            { id: 'profile' as const, label: 'Profile', icon: '👤' },
+            { id: 'home' as const, label: 'Home' },
+            { id: 'tests' as const, label: 'Tests' },
+            { id: 'materials' as const, label: 'PDFs' },
+            { id: 'payments' as const, label: 'Payments' },
+            { id: 'profile' as const, label: 'Profile' },
           ].map((navItem) => {
             const active = tab === navItem.id;
             return (
@@ -1751,10 +1770,10 @@ export function MtStudentDashboard({
                 type="button"
                 onClick={() => setTab(navItem.id)}
                 className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition ${
-                  active ? 'bg-[#007AFF]/10 text-[#007AFF]' : 'text-slate-500'
+                  active ? 'bg-[#007AFF]/10 text-[#007AFF]' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                <span className="text-sm leading-none">{navItem.icon}</span>
+                <BottomNavIcon id={navItem.id} active={active} />
                 <span className="mt-1">{navItem.label}</span>
               </button>
             );
