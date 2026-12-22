@@ -498,9 +498,9 @@ export function MtStudentDashboard({
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F8FB] text-[#0B1F3A]">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#0F172A]">
       {/* Desktop Fixed Left Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-slate-200 lg:bg-white lg:p-5">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-slate-200/80 lg:bg-white lg:p-5">
         <div>
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
@@ -513,10 +513,10 @@ export function MtStudentDashboard({
               />
             </div>
             <div>
-              <p className="text-xs font-extrabold tracking-wide text-[#0B1F3A]">
+              <p className="text-xs font-extrabold tracking-wide text-[#0F172A]">
                 MED MINDSET WITH LX
               </p>
-              <p className="text-[11px] font-medium text-[#0D7A5F]">Student Portal</p>
+              <p className="text-[11px] font-semibold text-[#007AFF]">Student Portal</p>
             </div>
           </div>
 
@@ -530,8 +530,8 @@ export function MtStudentDashboard({
                   onClick={() => setTab(item.id)}
                   className={`flex min-h-[44px] w-full items-center rounded-xl px-4 text-left text-xs font-bold tracking-wide transition-colors ${
                     active
-                      ? 'bg-[#0D7A5F] text-white'
-                      : 'text-[#243B53] hover:bg-slate-100'
+                      ? 'bg-[#007AFF] text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {item.label}
@@ -553,13 +553,13 @@ export function MtStudentDashboard({
       {/* Main Content Area */}
       <div className="pb-24 lg:pb-12 lg:pl-64">
         {/* Top Personalized Header */}
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur-md sm:px-8">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-4 backdrop-blur-md sm:px-8">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A] sm:text-3xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
                 Welcome, {firstName}!
               </h1>
-              <p className="text-xs font-semibold tracking-wider text-[#0D7A5F] uppercase">
+              <p className="text-xs font-semibold tracking-wider text-[#007AFF] uppercase">
                 MED MINDSET WITH LX
               </p>
             </div>
@@ -568,14 +568,14 @@ export function MtStudentDashboard({
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((p) => !p)}
-                className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0B1F3A] lg:hidden"
+                className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-[#0F172A] shadow-2xs lg:hidden"
               >
                 Menu
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmLogout(true)}
-                className="hidden min-h-[38px] rounded-full border border-slate-300 px-3.5 text-xs font-semibold text-[#486581] hover:bg-slate-50 sm:inline-flex sm:items-center lg:hidden"
+                className="hidden min-h-[38px] rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex sm:items-center lg:hidden"
               >
                 Logout
               </button>
@@ -593,7 +593,7 @@ export function MtStudentDashboard({
                     setMobileMenuOpen(false);
                   }}
                   className={`block min-h-[40px] w-full rounded-lg px-3 text-left text-xs font-bold ${
-                    tab === item.id ? 'bg-[#0D7A5F] text-white' : 'text-[#243B53]'
+                    tab === item.id ? 'bg-[#007AFF] text-white' : 'text-slate-700'
                   }`}
                 >
                   {item.label}
@@ -642,110 +642,132 @@ export function MtStudentDashboard({
           {/* ============================================================== */}
           {tab === 'home' ? (
             <div className="space-y-6">
+              {/* Quick Access Strip (Important Actions on Top) */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTab('tests')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#007AFF] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#0066D6]"
+                >
+                  Open My Mock Tests →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('materials')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0F172A] shadow-2xs transition hover:bg-slate-50"
+                >
+                  Study Material PDFs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('payments')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0F172A] shadow-2xs transition hover:bg-slate-50"
+                >
+                  Payment History
+                </button>
+              </div>
+
               {data.activeAttempt ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-2xs">
                   <div>
                     <p className="text-xs font-bold text-amber-900 uppercase">Exam in Progress</p>
-                    <p className="mt-0.5 text-base font-bold text-[#0B1F3A]">
+                    <p className="mt-0.5 text-base font-bold text-[#0F172A]">
                       {data.activeAttempt.test_title}
                     </p>
                   </div>
                   <Link
                     href={`/mock-tests/exam/${data.activeAttempt.test_slug}`}
-                    className="min-h-[44px] inline-flex items-center rounded-full bg-[#0B1F3A] px-5 text-xs font-semibold text-white"
+                    className="min-h-[44px] inline-flex items-center rounded-full bg-[#007AFF] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#0066D6]"
                   >
                     Resume Test →
                   </Link>
                 </div>
               ) : null}
 
+              {/* Ready to Attempt (Top Unlocked Tests) */}
+              {data.purchasedTests.length > 0 ? (
+                <div className="rounded-2xl border border-[#007AFF]/25 bg-white p-5 shadow-2xs sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#0F172A]">
+                        Ready to Attempt ({data.purchasedTests.length} Unlocked)
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Jump straight into your purchased or bundle-unlocked mock tests.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTab('tests')}
+                      className="text-xs font-bold text-[#007AFF] hover:underline"
+                    >
+                      View All Tests →
+                    </button>
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {data.purchasedTests.slice(0, 4).map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#F8F9FB] p-3.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-[#0F172A]">{t.title}</p>
+                          <p className="text-[11px] font-medium text-slate-500">
+                            {t.question_count} Qs · {t.duration_min} Mins · {t.purchase_type}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/mock-tests/exam/${t.slug}`}
+                          className="shrink-0 rounded-full bg-[#007AFF] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0066D6]"
+                        >
+                          Start →
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               {/* A. Dashboard Statistics */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-3xl font-extrabold text-[#0B1F3A]">
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+                  <p className="text-3xl font-extrabold text-[#0F172A]">
                     {data.stats.availableTestsCount}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Available Tests</p>
+                  <p className="mt-1 text-xs font-semibold text-slate-500">Available Tests</p>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-3xl font-extrabold text-[#0D7A5F]">
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+                  <p className="text-3xl font-extrabold text-[#007AFF]">
                     {data.stats.purchasedTestsCount}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Purchased Tests</p>
+                  <p className="mt-1 text-xs font-semibold text-slate-500">Purchased Tests</p>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-3xl font-extrabold text-[#0B1F3A]">
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+                  <p className="text-3xl font-extrabold text-[#0F172A]">
                     {data.stats.attemptedTestsCount}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Tests Attempted</p>
+                  <p className="mt-1 text-xs font-semibold text-slate-500">Tests Attempted</p>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
                   <p className="text-3xl font-extrabold text-[#0D7A5F]">
                     {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#627D98]">Best Rank</p>
+                  <p className="mt-1 text-xs font-semibold text-slate-500">Best Rank</p>
                 </div>
               </div>
 
-              {/* B. Performance Overview */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-                <h2 className="text-base font-bold text-[#0B1F3A]">Performance Overview</h2>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Total Attempted</p>
-                    <p className="mt-1 text-lg font-bold">{data.performance.totalTestsAttempted}</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Average Marks</p>
-                    <p className="mt-1 text-lg font-bold">{data.performance.avgMarks}</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Highest Marks</p>
-                    <p className="mt-1 text-lg font-bold">{data.performance.highestMarks}</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Avg Percentage</p>
-                    <p className="mt-1 text-lg font-bold">{data.performance.avgPercentage}%</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Overall Accuracy</p>
-                    <p className="mt-1 text-lg font-bold">{data.performance.overallAccuracy}%</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Qs Attempted</p>
-                    <p className="mt-1 text-lg font-bold">
-                      {data.performance.totalQuestionsAttempted}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-emerald-50 p-3">
-                    <p className="text-[11px] text-emerald-700">Correct Answers</p>
-                    <p className="mt-1 text-lg font-bold text-emerald-900">
-                      {data.performance.correctAnswers}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-rose-50 p-3">
-                    <p className="text-[11px] text-rose-700">Incorrect Answers</p>
-                    <p className="mt-1 text-lg font-bold text-rose-900">
-                      {data.performance.incorrectAnswers}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-[11px] text-[#627D98]">Unanswered</p>
-                    <p className="mt-1 text-lg font-bold">{data.performance.unansweredQuestions}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* C. Test Performance and Ranking */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-                <h2 className="text-base font-bold text-[#0B1F3A]">Test Performance &amp; Ranking</h2>
+              {/* B. Test Performance and Ranking (Important Results on Top) */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
+                <h2 className="text-base font-extrabold text-[#0F172A]">
+                  Recent Results &amp; Rankings
+                </h2>
                 {data.recentTestPerformance.length === 0 ? (
-                  <p className="mt-3 text-sm text-[#627D98]">
+                  <p className="mt-3 text-sm text-slate-500">
                     You haven&apos;t completed any mock tests yet. Visit{' '}
                     <button
                       type="button"
                       onClick={() => setTab('tests')}
-                      className="font-semibold text-[#0D7A5F] underline"
+                      className="font-semibold text-[#007AFF] underline"
                     >
                       MY MOCK TESTS
                     </button>{' '}
@@ -755,7 +777,7 @@ export function MtStudentDashboard({
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 text-[11px] font-semibold text-[#627D98] uppercase">
+                        <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
                           <th className="px-2 py-2.5">Test Name</th>
                           <th className="px-2 py-2.5">Date</th>
                           <th className="px-2 py-2.5">Marks</th>
@@ -767,15 +789,17 @@ export function MtStudentDashboard({
                       <tbody className="divide-y divide-slate-100">
                         {data.recentTestPerformance.map((row) => (
                           <tr key={row.attempt_id}>
-                            <td className="px-2 py-3 font-semibold">{row.test_title}</td>
-                            <td className="px-2 py-3 text-[#627D98]">
+                            <td className="px-2 py-3 font-semibold text-[#0F172A]">
+                              {row.test_title}
+                            </td>
+                            <td className="px-2 py-3 text-slate-500">
                               {formatDate(row.attempt_date)}
                             </td>
                             <td className="px-2 py-3 font-semibold">
                               {row.marks_obtained} / {row.max_marks}
                             </td>
                             <td className="px-2 py-3">{row.percentage}%</td>
-                            <td className="px-2 py-3 font-bold text-[#0D7A5F]">
+                            <td className="px-2 py-3 font-bold text-[#007AFF]">
                               {row.ranked && row.rank
                                 ? `#${row.rank} / ${row.total_participants}`
                                 : 'Practice'}
@@ -784,13 +808,13 @@ export function MtStudentDashboard({
                               <div className="inline-flex flex-wrap justify-end gap-1.5">
                                 <Link
                                   href={`/mock-tests/exam/${row.test_slug}/result/${row.attempt_id}`}
-                                  className="inline-flex rounded-full bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white"
+                                  className="inline-flex rounded-full bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
                                 >
                                   View Result
                                 </Link>
                                 <Link
                                   href={`/mock-tests/exam/${row.test_slug}/leaderboard`}
-                                  className="inline-flex rounded-full border border-[#0D7A5F] bg-[#EDF7F4] px-3 py-1.5 text-xs font-semibold text-[#095C47] hover:bg-[#D1FAE5]"
+                                  className="inline-flex rounded-full border border-[#007AFF]/30 bg-[#007AFF]/5 px-3 py-1.5 text-xs font-semibold text-[#007AFF] hover:bg-[#007AFF]/10"
                                 >
                                   Leaderboard
                                 </Link>
@@ -802,6 +826,55 @@ export function MtStudentDashboard({
                     </table>
                   </div>
                 )}
+              </div>
+
+              {/* C. Performance Overview */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
+                <h2 className="text-base font-extrabold text-[#0F172A]">Performance Overview</h2>
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Total Attempted</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.totalTestsAttempted}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Average Marks</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.avgMarks}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Highest Marks</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.highestMarks}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Avg Percentage</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.avgPercentage}%</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Overall Accuracy</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.overallAccuracy}%</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Qs Attempted</p>
+                    <p className="mt-1 text-lg font-bold">
+                      {data.performance.totalQuestionsAttempted}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 p-3.5">
+                    <p className="text-[11px] font-medium text-emerald-700">Correct Answers</p>
+                    <p className="mt-1 text-lg font-bold text-emerald-900">
+                      {data.performance.correctAnswers}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-rose-50 p-3.5">
+                    <p className="text-[11px] font-medium text-rose-700">Incorrect Answers</p>
+                    <p className="mt-1 text-lg font-bold text-rose-900">
+                      {data.performance.incorrectAnswers}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FB] p-3.5">
+                    <p className="text-[11px] font-medium text-slate-500">Unanswered</p>
+                    <p className="mt-1 text-lg font-bold">{data.performance.unansweredQuestions}</p>
+                  </div>
+                </div>
               </div>
 
               {/* D. Recent Activity */}
