@@ -7,18 +7,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
 import { MtTestCatalog, type MtCatalogItem } from '@/components/mt/MtTestCatalog';
 import {
-  BottomNavIcon,
-  IconGoldStar,
-  IconMockTests,
-  IconOffers,
-  IconPayHistory,
-  IconProfile,
-  IconStudyPdfs,
-  IconSupport,
-  IconTargetBullseye,
-  IconTestsBadge,
-  IconTrophy,
-} from '@/components/mt/StudentDashboardIcons';
+  Bell,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  CreditCard,
+  Home,
+  LogOut,
+  Menu,
+  User,
+  X,
+} from 'lucide-react';
 import { PDF_CATEGORIES, type PdfResource } from '@/types/database';
 
 type SidebarTab = 'home' | 'tests' | 'materials' | 'payments' | 'profile';
@@ -511,12 +512,12 @@ export function MtStudentDashboard({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#EAF2FF] via-[#F4F8FF] to-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#DCEAFF_0%,_#F1F6FD_45%,_#F8FAFC_100%)] text-[#0F172A]">
       {/* Desktop Fixed Left Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-slate-200/80 lg:bg-white lg:p-5">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:justify-between lg:border-r lg:border-blue-100/80 lg:bg-white/95 lg:p-5 lg:backdrop-blur-md">
         <div>
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-white p-1.5 shadow-2xs">
               <Image
                 src="/logo.png"
                 alt="MED MINDSET WITH LX"
@@ -529,25 +530,38 @@ export function MtStudentDashboard({
               <p className="text-xs font-extrabold tracking-wide text-[#0F172A]">
                 MED MINDSET WITH LX
               </p>
-              <p className="text-[11px] font-semibold text-[#007AFF]">Student Portal</p>
+              <p className="text-[10px] font-bold tracking-wider text-[#007AFF] uppercase">
+                Learn · Practice · Achieve
+              </p>
             </div>
           </div>
 
           <nav className="mt-5 space-y-1.5" aria-label="Student Sidebar Navigation">
             {SIDEBAR_ITEMS.map((item) => {
               const active = tab === item.id;
+              const NavIcon =
+                item.id === 'home'
+                  ? Home
+                  : item.id === 'tests'
+                    ? ClipboardList
+                    : item.id === 'materials'
+                      ? BookOpen
+                      : item.id === 'payments'
+                        ? CreditCard
+                        : User;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex min-h-[44px] w-full items-center rounded-xl px-4 text-left text-xs font-bold tracking-wide transition-colors ${
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-left text-xs font-bold tracking-wide transition-all ${
                     active
-                      ? 'bg-[#007AFF] text-white shadow-xs'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-gradient-to-r from-[#0A2568] to-[#1A73E8] text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-blue-50/70 hover:text-[#0A2568]'
                   }`}
                 >
-                  {item.label}
+                  <NavIcon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
                 </button>
               );
             })}
@@ -557,19 +571,21 @@ export function MtStudentDashboard({
         <button
           type="button"
           onClick={() => setConfirmLogout(true)}
-          className="min-h-[44px] w-full rounded-xl border border-rose-200 bg-rose-50 px-4 text-left text-xs font-bold text-rose-700 hover:bg-rose-100"
+          className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-left text-xs font-bold text-rose-700 transition hover:bg-rose-100"
         >
-          LOGOUT
+          <LogOut className="h-4 w-4 shrink-0" />
+          <span>LOGOUT</span>
         </button>
       </aside>
 
       {/* Main Content Area */}
       <div className="pb-24 lg:pb-12 lg:pl-64">
-        {/* Top Personalized Header */}
-        <header className="sticky top-0 z-20 border-b border-blue-100/80 bg-white/90 px-4 py-3.5 backdrop-blur-md sm:px-8">
+        {/* Top App Header */}
+        <header className="sticky top-0 z-20 border-b border-blue-100/70 bg-white/85 px-4 py-3 backdrop-blur-lg sm:px-8">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-white p-1 shadow-2xs lg:hidden">
+            {/* Mobile Brand Lockup */}
+            <div className="flex items-center gap-2.5 lg:hidden">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-white p-1 shadow-2xs">
                 <Image
                   src="/logo.png"
                   alt="MED MINDSET WITH LX"
@@ -578,36 +594,62 @@ export function MtStudentDashboard({
                   className="h-full w-full object-contain"
                 />
               </div>
-              <div>
-                <h1 className="text-lg font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
-                  Welcome, {firstName}!
-                </h1>
-                <p className="text-[10px] font-bold tracking-widest text-[#007AFF] uppercase sm:text-xs">
-                  MED MINDSET WITH LX · LEARN · PRACTICE · ACHIEVE
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold tracking-tight text-[#0A2568]">
+                  Med Mindset with LX
+                </p>
+                <p className="text-[9px] font-bold tracking-[0.16em] text-[#1A73E8] uppercase">
+                  Learn · Practice · Achieve
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="hidden rounded-full bg-blue-50 px-3 py-1 font-mono text-[11px] font-bold text-[#0A2568] sm:inline-block">
+            {/* Desktop Personalized Greeting */}
+            <div className="hidden lg:block">
+              <h1 className="text-xl font-extrabold tracking-tight text-[#0F172A]">
+                Welcome, {firstName}!
+              </h1>
+              <p className="text-[11px] font-bold tracking-wider text-[#007AFF] uppercase">
+                MED MINDSET WITH LX · Student Portal
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="hidden rounded-full border border-blue-100 bg-blue-50/80 px-3 py-1 font-mono text-[11px] font-bold text-[#0A2568] sm:inline-block">
                 {data.profile.student_code}
               </span>
-              <div
+              <button
+                type="button"
+                onClick={() => setTab('tests')}
+                aria-label="View available tests"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-2xs transition hover:border-blue-300 hover:text-[#0A2568]"
+              >
+                <Bell className="h-4 w-4" />
+                {data.stats.availableTestsCount > 0 ? (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                    {data.stats.availableTestsCount}
+                  </span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('profile')}
                 title={data.profile.full_name}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A2568] text-xs font-extrabold text-white shadow-2xs"
+                className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A2568] to-[#1A73E8] text-xs font-extrabold text-white shadow-sm ring-2 ring-blue-100 transition hover:scale-105"
               >
                 {(data.profile.full_name || 'S')
                   .split(/\s+/)
                   .slice(0, 2)
                   .map((w) => w[0]?.toUpperCase() || '')
                   .join('')}
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((p) => !p)}
-                className="min-h-[36px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-[#0F172A] shadow-2xs lg:hidden"
+                aria-label="Toggle menu"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F172A] shadow-2xs lg:hidden"
               >
-                Menu
+                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
             </div>
           </div>
@@ -643,7 +685,7 @@ export function MtStudentDashboard({
           ) : null}
         </header>
 
-        <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
+        <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-8 sm:py-6">
           {error ? (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900">
               {error}
@@ -672,107 +714,136 @@ export function MtStudentDashboard({
           {/* ============================================================== */}
           {tab === 'home' ? (
             <div className="space-y-5">
-              {/* 1. Hero Welcome Banner */}
+              {/* Active Exam Resume Strip */}
               {data.activeAttempt ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-300 bg-amber-50 p-5 shadow-sm sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-4 shadow-sm sm:px-6">
                   <div>
-                    <p className="text-xs font-bold text-amber-900 uppercase">Exam in Progress</p>
-                    <p className="mt-0.5 text-lg font-extrabold text-[#0F172A]">
+                    <p className="text-[11px] font-extrabold tracking-wider text-amber-800 uppercase">
+                      Exam in Progress
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#0F172A]">
                       {data.activeAttempt.test_title}
                     </p>
                   </div>
                   <Link
                     href={`/mock-tests/exam/${data.activeAttempt.test_slug}`}
-                    className="min-h-[44px] inline-flex items-center rounded-full bg-[#007AFF] px-6 text-xs font-bold text-white shadow-sm hover:bg-[#0066D6]"
+                    className="inline-flex min-h-[40px] items-center rounded-full bg-[#007AFF] px-5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#0066D6]"
                   >
                     Resume Test →
                   </Link>
                 </div>
-              ) : (
-                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A2568] via-[#0E44A8] to-[#1A73E8] p-5 text-white shadow-md sm:p-7">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="max-w-xl">
-                      <p className="text-sm font-medium text-blue-100">Hello,</p>
-                      <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                        {data.profile.full_name || firstName}
-                      </h2>
-                      <p className="mt-2 text-xs leading-relaxed text-blue-100 sm:text-sm">
-                        Keep Learning. Keep Improving.{' '}
-                        <span className="font-bold text-amber-300">Crack NORCET</span> with Confidence!
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setTab('tests')}
-                        className="mt-4 inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50"
-                      >
-                        Let&apos;s Start →
-                      </button>
-                    </div>
-                    <div className="hidden shrink-0 sm:flex sm:h-28 sm:w-28 sm:items-center sm:justify-center sm:rounded-3xl sm:bg-white/10 sm:backdrop-blur-xs">
-                      <svg
-                        viewBox="0 0 64 64"
-                        fill="none"
-                        className="h-16 w-16 text-white"
-                        aria-hidden="true"
-                      >
-                        <rect x="26" y="10" width="12" height="32" rx="4" fill="#60A5FA" />
-                        <rect x="16" y="20" width="32" height="12" rx="4" fill="#60A5FA" />
-                        <rect x="12" y="44" width="40" height="10" rx="3" fill="white" fillOpacity="0.9" />
-                      </svg>
-                    </div>
+              ) : null}
+
+              {/* 1. Hero Welcome Card (Rich 3D App Style) */}
+              <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_16px_36px_-10px_rgba(13,59,153,0.45)] sm:p-7">
+                {/* Ambient Glow Flares */}
+                <div className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-cyan-400/25 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-14 left-1/3 h-36 w-36 rounded-full bg-blue-400/20 blur-2xl" />
+
+                <div className="relative z-10 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-blue-100 sm:text-sm">Hello,</p>
+                    <h2 className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xl font-extrabold tracking-tight sm:text-3xl">
+                      <span className="truncate">{data.profile.full_name || firstName}</span>
+                      <Image
+                        src="/icons/3d/waving_hand_3d.png"
+                        alt=""
+                        width={32}
+                        height={32}
+                        className="inline-block h-6 w-6 shrink-0 drop-shadow-md sm:h-8 sm:w-8"
+                      />
+                    </h2>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-blue-100 sm:text-sm">
+                      Keep Learning. Keep Improving.
+                      <br className="sm:hidden" />{' '}
+                      <span className="font-bold text-amber-300">Crack NORCET</span> with Confidence!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setTab('tests')}
+                      className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
+                    >
+                      <span>Let&apos;s Start</span>
+                      <span>→</span>
+                    </button>
+                  </div>
+
+                  {/* 3D Medical Illustration (Visible on Mobile & Desktop) */}
+                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center sm:h-32 sm:w-32">
+                    <div className="absolute inset-1 rounded-3xl bg-white/10 backdrop-blur-xs ring-1 ring-white/20" />
+                    <Image
+                      src="/icons/3d/books_3d.png"
+                      alt=""
+                      width={96}
+                      height={96}
+                      className="relative z-10 h-16 w-16 translate-y-2 object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24"
+                    />
+                    <Image
+                      src="/icons/3d/stethoscope_3d.png"
+                      alt=""
+                      width={64}
+                      height={64}
+                      className="absolute -top-1 -right-1 z-20 h-12 w-12 -rotate-12 object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.4)] sm:h-16 sm:w-16"
+                    />
                   </div>
                 </div>
-              )}
+              </div>
 
-              {/* 2. 6-Card Colorful Interactive Quick Navigation Grid */}
+              {/* 2. 6-Card Interactive 3D Action Grid */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 {[
                   {
                     title: 'Mock Tests',
                     sub: 'Attempt & Analyze',
-                    cardCls:
-                      'border-blue-200/80 bg-gradient-to-br from-white via-white to-blue-50/70 hover:border-blue-400',
-                    icon: <IconMockTests className="h-10 w-10 drop-shadow-xs" />,
-                    chevronCls: 'bg-blue-100 text-blue-700 group-hover:bg-blue-600 group-hover:text-white',
+                    iconSrc: '/icons/3d/clipboard_3d.png',
+                    haloCls: 'bg-blue-50 ring-1 ring-blue-100',
+                    cardCls: 'border-blue-100/90 hover:border-blue-300 hover:shadow-blue-500/15',
+                    glowCls: 'from-blue-500/10',
+                    chevronCls: 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white',
                     onClick: () => setTab('tests'),
+                  },
+                  {
+                    title: 'My Results',
+                    sub: 'Track Your Progress',
+                    iconSrc: '/icons/3d/chart_increasing_3d.png',
+                    haloCls: 'bg-emerald-50 ring-1 ring-emerald-100',
+                    cardCls: 'border-emerald-100/90 hover:border-emerald-300 hover:shadow-emerald-500/15',
+                    glowCls: 'from-emerald-500/10',
+                    chevronCls: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white',
+                    onClick: () => {
+                      document
+                        .getElementById('recent-results')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    },
                   },
                   {
                     title: 'Study PDFs',
                     sub: 'Notes & Answer Keys',
-                    cardCls:
-                      'border-emerald-200/80 bg-gradient-to-br from-white via-white to-emerald-50/70 hover:border-emerald-400',
-                    icon: <IconStudyPdfs className="h-10 w-10 drop-shadow-xs" />,
-                    chevronCls:
-                      'bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white',
+                    iconSrc: '/icons/3d/books_3d.png',
+                    haloCls: 'bg-sky-50 ring-1 ring-sky-100',
+                    cardCls: 'border-sky-100/90 hover:border-sky-300 hover:shadow-sky-500/15',
+                    glowCls: 'from-sky-500/10',
+                    chevronCls: 'bg-sky-50 text-sky-600 group-hover:bg-sky-600 group-hover:text-white',
                     onClick: () => setTab('materials'),
                   },
                   {
                     title: 'Pay History',
                     sub: 'View Transactions',
-                    cardCls:
-                      'border-indigo-200/80 bg-gradient-to-br from-white via-white to-indigo-50/70 hover:border-indigo-400',
-                    icon: <IconPayHistory className="h-10 w-10 drop-shadow-xs" />,
-                    chevronCls:
-                      'bg-indigo-100 text-indigo-700 group-hover:bg-indigo-600 group-hover:text-white',
+                    iconSrc: '/icons/3d/credit_card_3d.png',
+                    haloCls: 'bg-indigo-50 ring-1 ring-indigo-100',
+                    cardCls: 'border-indigo-100/90 hover:border-indigo-300 hover:shadow-indigo-500/15',
+                    glowCls: 'from-indigo-500/10',
+                    chevronCls: 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white',
                     onClick: () => setTab('payments'),
                   },
                   {
-                    title: 'Profile',
-                    sub: 'Manage Account',
-                    cardCls:
-                      'border-sky-200/80 bg-gradient-to-br from-white via-white to-sky-50/70 hover:border-sky-400',
-                    icon: <IconProfile className="h-10 w-10 drop-shadow-xs" />,
-                    chevronCls: 'bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white',
-                    onClick: () => setTab('profile'),
-                  },
-                  {
                     title: 'Offers',
-                    sub: 'Unlock Combo Deals',
-                    cardCls:
-                      'border-amber-200/80 bg-gradient-to-br from-white via-white to-amber-50/80 hover:border-amber-400',
-                    icon: <IconOffers className="h-10 w-10 drop-shadow-xs" />,
-                    chevronCls:
-                      'bg-amber-100 text-amber-800 group-hover:bg-amber-500 group-hover:text-white',
+                    sub: 'Unlock Amazing Deals',
+                    iconSrc: '/icons/3d/wrapped_gift_3d.png',
+                    haloCls: 'bg-amber-50 ring-1 ring-amber-100',
+                    cardCls: 'border-amber-100/90 hover:border-amber-300 hover:shadow-amber-500/15',
+                    glowCls: 'from-amber-500/10',
+                    chevronCls: 'bg-amber-50 text-amber-700 group-hover:bg-amber-500 group-hover:text-white',
                     onClick: () => setTab('tests'),
                   },
                 ].map((card) => (
@@ -780,14 +851,25 @@ export function MtStudentDashboard({
                     key={card.title}
                     type="button"
                     onClick={card.onClick}
-                    className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] sm:p-4 ${card.cardCls}`}
+                    className={`group relative flex flex-col justify-between overflow-hidden rounded-[22px] border bg-white p-3.5 text-left shadow-[0_10px_24px_-8px_rgba(15,43,107,0.10)] transition-all duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-[0.97] sm:p-4 ${card.cardCls}`}
                   >
-                    <div className="transition-transform duration-200 group-hover:scale-105">
-                      {card.icon}
+                    <div
+                      className={`pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br ${card.glowCls} to-transparent opacity-80`}
+                    />
+                    <div
+                      className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 ${card.haloCls}`}
+                    >
+                      <Image
+                        src={card.iconSrc}
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 object-contain drop-shadow-[0_4px_8px_rgba(15,43,107,0.18)]"
+                      />
                     </div>
-                    <div className="mt-3 flex items-end justify-between gap-2">
+                    <div className="relative z-10 mt-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-[#0F172A]">
+                        <p className="truncate text-[13px] font-extrabold text-[#0F172A] sm:text-sm">
                           {card.title}
                         </p>
                         <p className="truncate text-[11px] font-medium text-slate-500">
@@ -795,9 +877,9 @@ export function MtStudentDashboard({
                         </p>
                       </div>
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${card.chevronCls}`}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors ${card.chevronCls}`}
                       >
-                        ›
+                        <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </button>
@@ -807,43 +889,52 @@ export function MtStudentDashboard({
                   href="https://wa.me/919587867559?text=Hi%20Med%20Mindset%20Support%2C%20I%20need%20help%20with%20my%20mock%20test."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex flex-col justify-between rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/80 p-3.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md active:scale-[0.98] sm:p-4"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-teal-100/90 bg-white p-3.5 text-left shadow-[0_10px_24px_-8px_rgba(15,43,107,0.10)] transition-all duration-200 hover:-translate-y-1 hover:border-teal-300 hover:shadow-lg hover:shadow-teal-500/15 active:scale-[0.97] sm:p-4"
                 >
-                  <div className="transition-transform duration-200 group-hover:scale-105">
-                    <IconSupport className="h-10 w-10 drop-shadow-xs" />
+                  <div className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br from-teal-500/10 to-transparent opacity-80" />
+                  <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 ring-1 ring-teal-100 transition-transform duration-200 group-hover:scale-110">
+                    <Image
+                      src="/icons/3d/headphone_3d.png"
+                      alt=""
+                      width={36}
+                      height={36}
+                      className="h-9 w-9 object-contain drop-shadow-[0_4px_8px_rgba(15,43,107,0.18)]"
+                    />
                   </div>
-                  <div className="mt-3 flex items-end justify-between gap-2">
+                  <div className="relative z-10 mt-3 flex items-end justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-[#0F172A]">Support</p>
+                      <p className="truncate text-[13px] font-extrabold text-[#0F172A] sm:text-sm">
+                        Support
+                      </p>
                       <p className="truncate text-[11px] font-medium text-slate-500">
                         Get Help Anytime
                       </p>
                     </div>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-bold text-teal-700 transition group-hover:bg-teal-600 group-hover:text-white">
-                      ›
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-600 group-hover:text-white">
+                      <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
                 </a>
               </div>
 
-              {/* 3. 4-Metric Horizontal Stats Strip */}
-              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-blue-100/90 bg-white p-4 shadow-sm sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
+              {/* 3. Unified 4-Metric Horizontal Stats Strip */}
+              <div className="grid grid-cols-2 gap-4 rounded-[22px] border border-blue-100/80 bg-white p-4 shadow-[0_10px_26px_-8px_rgba(15,43,107,0.10)] sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-slate-100">
                 <div className="flex flex-col items-center justify-center text-center">
                   <div className="relative flex h-14 w-14 items-center justify-center">
                     <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-                      <circle cx="28" cy="28" r="24" fill="none" stroke="#E2E8F0" strokeWidth="5" />
+                      <circle cx="28" cy="28" r="23" fill="none" stroke="#E2E8F0" strokeWidth="5" />
                       <circle
                         cx="28"
                         cy="28"
-                        r="24"
+                        r="23"
                         fill="none"
                         stroke="#1A73E8"
                         strokeWidth="5"
                         strokeLinecap="round"
-                        strokeDasharray="150.8"
+                        strokeDasharray="144.5"
                         strokeDashoffset={
-                          150.8 -
-                          (150.8 * Math.min(100, Math.max(0, data.performance.overallAccuracy))) /
+                          144.5 -
+                          (144.5 * Math.min(100, Math.max(0, data.performance.overallAccuracy))) /
                             100
                         }
                       />
@@ -855,8 +946,14 @@ export function MtStudentDashboard({
                   <p className="mt-1 text-[11px] font-semibold text-slate-500">Accuracy</p>
                 </div>
 
-                <div className="flex flex-col items-center justify-center text-center sm:pl-3">
-                  <IconTestsBadge className="h-7 w-7" />
+                <div className="flex flex-col items-center justify-center text-center sm:px-3">
+                  <Image
+                    src="/icons/3d/memo_3d.png"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain drop-shadow-xs"
+                  />
                   <p className="mt-1.5 text-base font-extrabold text-[#0F172A]">
                     {data.stats.attemptedTestsCount}/
                     {data.stats.availableTestsCount + data.stats.purchasedTestsCount}
@@ -864,18 +961,30 @@ export function MtStudentDashboard({
                   <p className="text-[11px] font-semibold text-slate-500">Tests Attempted</p>
                 </div>
 
-                <div className="flex flex-col items-center justify-center text-center sm:pl-3">
-                  <IconGoldStar className="h-7 w-7" />
+                <div className="flex flex-col items-center justify-center text-center sm:px-3">
+                  <Image
+                    src="/icons/3d/glowing_star_3d.png"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain drop-shadow-xs"
+                  />
                   <p className="mt-1.5 text-base font-extrabold text-[#0F172A]">
                     {data.performance.highestMarks}
                   </p>
                   <p className="text-[11px] font-semibold text-slate-500">Highest Score</p>
                 </div>
 
-                <div className="flex flex-col items-center justify-center text-center sm:pl-3">
-                  <IconTrophy className="h-7 w-7" />
-                  <p className="mt-1.5 text-base font-extrabold text-[#0E44A8]">
-                    {data.stats.bestRank ? `#${data.stats.bestRank}` : '—'}
+                <div className="flex flex-col items-center justify-center text-center sm:px-3">
+                  <Image
+                    src="/icons/3d/trophy_3d.png"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain drop-shadow-xs"
+                  />
+                  <p className="mt-1.5 text-base font-extrabold text-[#0A2568]">
+                    {data.stats.bestRank ? `Rank #${data.stats.bestRank}` : '—'}
                   </p>
                   <p className="text-[11px] font-semibold text-slate-500">Best Rank</p>
                 </div>
@@ -891,24 +1000,35 @@ export function MtStudentDashboard({
                 if (!spotlight) return null;
                 const isUnlocked = Boolean(featuredUnlocked);
                 return (
-                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A2568] via-[#0E44A8] to-[#1A73E8] p-5 text-white shadow-md sm:p-6">
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                      <div>
-                        <span className="inline-block rounded-lg bg-white/15 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase">
-                          {isUnlocked ? 'Unlocked & Ready' : 'Featured Mock Test'}
+                  <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_16px_34px_-10px_rgba(13,59,153,0.45)] sm:p-6">
+                    <div className="pointer-events-none absolute -right-8 -bottom-10 h-44 w-44 rounded-full bg-cyan-400/20 blur-2xl" />
+                    <div className="relative z-10 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase backdrop-blur-xs">
+                          <Calendar className="h-3 w-3 text-cyan-200" />
+                          <span>{isUnlocked ? 'Unlocked & Ready' : 'Upcoming Test'}</span>
                         </span>
-                        <h3 className="mt-2 text-lg font-extrabold tracking-tight sm:text-xl">
+                        <h3 className="mt-2 truncate text-base font-extrabold tracking-tight sm:text-xl">
                           {spotlight.title}
                         </h3>
-                        <p className="mt-1 text-xs text-blue-100">
-                          {spotlight.question_count} Questions · {spotlight.duration_min} Mins ·{' '}
-                          {spotlight.max_marks} Marks
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-blue-100 sm:text-xs">
+                          <span className="inline-flex items-center gap-1">
+                            <ClipboardList className="h-3.5 w-3.5 text-cyan-200" />
+                            {spotlight.question_count} Questions
+                          </span>
+                          <span>|</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-cyan-200" />
+                            {spotlight.duration_min} Mins
+                          </span>
+                          <span>|</span>
+                          <span>{spotlight.max_marks} Marks</span>
                         </p>
                         <div className="mt-4">
                           {isUnlocked ? (
                             <Link
                               href={`/mock-tests/exam/${spotlight.slug}`}
-                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50 active:scale-[0.98]"
+                              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
                             >
                               Start Now →
                             </Link>
@@ -916,46 +1036,72 @@ export function MtStudentDashboard({
                             <button
                               type="button"
                               onClick={() => setTab('tests')}
-                              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-white px-6 text-xs font-extrabold text-[#0A2568] shadow-sm transition hover:bg-blue-50 active:scale-[0.98]"
+                              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
                             >
                               Unlock &amp; Start →
                             </button>
                           )}
                         </div>
                       </div>
-                      <div className="hidden shrink-0 sm:block">
-                        <IconTargetBullseye className="h-24 w-24 drop-shadow-md" />
-                      </div>
+                      <Image
+                        src="/icons/3d/bullseye_3d.png"
+                        alt=""
+                        width={96}
+                        height={96}
+                        className="h-20 w-20 shrink-0 object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.4)] sm:h-24 sm:w-24"
+                      />
                     </div>
                   </div>
                 );
               })()}
 
               {/* 5. Special Offers Banner */}
-              {(data.offers ?? []).length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-[#FFF7DF] via-[#FFFDF5] to-[#FDE68A]/50 p-4 shadow-sm sm:px-6">
+              <div className="relative overflow-hidden rounded-[22px] border border-amber-200/90 bg-gradient-to-r from-[#FFF7DF] via-[#FFFDF7] to-[#FEF0C7] p-4 shadow-[0_10px_24px_-8px_rgba(217,119,6,0.18)] sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#0A2568] uppercase shadow-2xs">
-                      Special Offer
-                    </span>
+                    <div className="flex flex-col items-center">
+                      <Image
+                        src="/icons/3d/crown_3d.png"
+                        alt=""
+                        width={32}
+                        height={32}
+                        className="h-8 w-8 object-contain drop-shadow-xs"
+                      />
+                      <span className="-mt-1 rounded-md bg-gradient-to-r from-amber-400 to-yellow-500 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-[#0A2568] uppercase shadow-2xs">
+                        Special Offers
+                      </span>
+                    </div>
                     <div>
                       <p className="text-xs font-extrabold text-[#0F172A] sm:text-sm">
-                        {data.offers![0].title} — ₹{Math.round(data.offers![0].price_paise / 100)}
+                        {(data.offers ?? []).length > 0
+                          ? `${data.offers![0].title} — ₹${Math.round(data.offers![0].price_paise / 100)}`
+                          : 'Get Exclusive Offers'}
                       </p>
-                      <p className="text-[11px] text-slate-600">
-                        Unlock all {data.offers![0].tests.length} papers together in one bundle
+                      <p className="text-[11px] font-medium text-slate-600">
+                        {(data.offers ?? []).length > 0
+                          ? `Unlock all ${data.offers![0].tests.length} papers together in one bundle`
+                          : 'on Premium PYQ Bundles & Mock Tests'}
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('tests')}
-                    className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[#0A2568] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#0E44A8] active:scale-[0.98]"
-                  >
-                    Explore Offers →
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTab('tests')}
+                      className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[#0A2568] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#0E44A8] active:scale-95"
+                    >
+                      Explore Offers →
+                    </button>
+                    <Image
+                      src="/icons/3d/wrapped_gift_3d.png"
+                      alt=""
+                      width={36}
+                      height={36}
+                      className="hidden h-9 w-9 object-contain drop-shadow-xs sm:block"
+                    />
+                  </div>
                 </div>
-              ) : null}
+              </div>
 
               {/* Ready to Attempt (Top Unlocked Tests) */}
               {data.purchasedTests.length > 0 ? (
@@ -1002,7 +1148,10 @@ export function MtStudentDashboard({
               ) : null}
 
               {/* B. Test Performance and Ranking (Important Results on Top) */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
+              <div
+                id="recent-results"
+                className="rounded-[22px] border border-slate-200/80 bg-white p-5 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6"
+              >
                 <h2 className="text-base font-extrabold text-[#0F172A]">
                   Recent Results &amp; Rankings
                 </h2>
@@ -1753,28 +1902,31 @@ export function MtStudentDashboard({
       {/* Mobile Translucent Bottom App Bar */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/90 px-2 py-1.5 backdrop-blur-lg lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 px-2 pt-1 pb-2 shadow-[0_-6px_24px_rgba(15,43,107,0.08)] backdrop-blur-lg lg:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {[
-            { id: 'home' as const, label: 'Home' },
-            { id: 'tests' as const, label: 'Tests' },
-            { id: 'materials' as const, label: 'PDFs' },
-            { id: 'payments' as const, label: 'Payments' },
-            { id: 'profile' as const, label: 'Profile' },
-          ].map((navItem) => {
-            const active = tab === navItem.id;
+            { id: 'home' as const, label: 'Home', Icon: Home },
+            { id: 'tests' as const, label: 'Mock Tests', Icon: ClipboardList },
+            { id: 'materials' as const, label: 'PDFs', Icon: BookOpen },
+            { id: 'payments' as const, label: 'Payments', Icon: CreditCard },
+            { id: 'profile' as const, label: 'Profile', Icon: User },
+          ].map(({ id, label, Icon }) => {
+            const active = tab === id;
             return (
               <button
-                key={navItem.id}
+                key={id}
                 type="button"
-                onClick={() => setTab(navItem.id)}
-                className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition ${
-                  active ? 'bg-[#007AFF]/10 text-[#007AFF]' : 'text-slate-500 hover:text-slate-700'
+                onClick={() => setTab(id)}
+                className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition ${
+                  active ? 'text-[#007AFF]' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <BottomNavIcon id={navItem.id} active={active} />
-                <span className="mt-1">{navItem.label}</span>
+                {active ? (
+                  <span className="absolute -top-1 h-0.5 w-7 rounded-full bg-[#007AFF]" />
+                ) : null}
+                <Icon className={`h-5 w-5 ${active ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+                <span className="mt-1 truncate">{label}</span>
               </button>
             );
           })}
