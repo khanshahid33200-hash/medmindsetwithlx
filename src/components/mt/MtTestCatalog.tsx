@@ -69,9 +69,12 @@ export function MtTestCatalog({
     [items]
   );
 
+  const bundleOffers = useMemo(() => items.filter((i) => i.isBundle), [items]);
+
   const categories = useMemo(() => {
     const set = new Set<string>();
     for (const item of items) {
+      if (item.isBundle) continue;
       const cat = item.category?.trim();
       if (cat && cat !== 'NORCET PYQ') set.add(cat);
     }
@@ -79,7 +82,7 @@ export function MtTestCatalog({
   }, [items]);
 
   const allTestsCount = useMemo(
-    () => items.filter((i) => !(i.category === 'NORCET PYQ' && !i.isBundle)).length,
+    () => items.filter((i) => !i.isBundle && i.category !== 'NORCET PYQ').length,
     [items]
   );
 
@@ -91,11 +94,12 @@ export function MtTestCatalog({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
+      if (item.isBundle) return false;
       if (topTab === 'attempted' && !item.attempted) return false;
-      if (pillFilter === 'all' && item.category === 'NORCET PYQ' && !item.isBundle) return false;
-      if (pillFilter === 'purchased' && (!item.owned || item.isBundle)) return false;
+      if (pillFilter === 'all' && item.category === 'NORCET PYQ') return false;
+      if (pillFilter === 'purchased' && !item.owned) return false;
       if (pillFilter === 'free' && item.price_paise !== 0) return false;
-      if (pillFilter === 'live' && (item.status === 'closed' || (item.category === 'NORCET PYQ' && !item.isBundle))) return false;
+      if (pillFilter === 'live' && (item.status === 'closed' || item.category === 'NORCET PYQ')) return false;
       if (pillFilter === 'NORCET PYQ' && item.category !== 'NORCET PYQ') return false;
       if (
         pillFilter !== 'all' &&
@@ -293,6 +297,23 @@ export function MtTestCatalog({
               }`}
             >
               {cat}
+            </button>
+          ))}
+
+          {bundleOffers.map((offer) => (
+            <button
+              key={offer.id}
+              type="button"
+              onClick={() => setSelectedBundle(offer)}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                offer.owned
+                  ? 'border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : 'bg-[#0D7A5F] text-white shadow-xs hover:bg-[#095C47]'
+              }`}
+            >
+              {offer.owned
+                ? `✓ ${offer.title} (Unlocked)`
+                : `🎁 ${offer.title} · ₹${Math.round(offer.price_paise / 100)}`}
             </button>
           ))}
         </div>
