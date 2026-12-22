@@ -57,24 +57,45 @@ export async function GET(
     let owned =
       test.price_paise === 0 || (Boolean(accessRow) && accessRow?.revoked_at === null);
 
-    // 1. If student has a recent pending Cashfree PG order (last 45m) for this test, verify it now
+    // 1. If student has a paid or recent pending Cashfree PG order (single or bundle covering this test), verify/unlock now
     if (!owned && test.price_paise > 0) {
       const recentCutoff = new Date(Date.now() - 45 * 60 * 1000).toISOString();
-      const { data: pendingOrders } = await db
-        .from('mt_orders')
-        .select('id, student_id, test_id, amount_paise, status')
-        .eq('student_id', student.studentId)
-        .eq('test_id', testId)
-        .in('status', ['pending', 'paid'])
-        .gte('created_at', recentCutoff)
-        .order('created_at', { ascending: false })
-        .limit(3);
+      const { data: bLinks } = await db
+        .from('mt_bundle_tests')
+        .select('bundle_id')
+        .eq('test_id', testId);
+      const coveringBundleIds = Array.from(
+        new Set((bLinks ?? []).map((b) => b.bundle_id as string).filter(Boolean))
+      );
 
-      for (const ord of pendingOrders ?? []) {
+      let ordQuery = db
+        .from('mt_orders')
+        .select('id, student_id, test_id, bundle_id, purchase_type, amount_paise, status, created_at')
+        .eq('student_id', student.studentId)
+        .in('status', ['pending', 'paid'])
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      ordQuery =
+        coveringBundleIds.length > 0
+          ? ordQuery.or(`test_id.eq.${testId},bundle_id.in.(${coveringBundleIds.join(',')})`)
+          : ordQuery.eq('test_id', testId);
+
+      const { data: candidateOrders } = await ordQuery;
+
+      for (const ord of candidateOrders ?? []) {
+        if (
+          ord.status === 'pending' &&
+          new Date(String(ord.created_at || '')).getTime() < new Date(recentCutoff).getTime()
+        ) {
+          continue;
+        }
         const resStatus = await verifyAndSyncCashfreeOrder({
           id: ord.id as string,
           student_id: ord.student_id as string,
           test_id: ord.test_id as string,
+          bundle_id: (ord.bundle_id as string | null) ?? null,
+          purchase_type: (ord.purchase_type as string | null) ?? null,
           amount_paise: Number(ord.amount_paise),
           status: String(ord.status),
         });

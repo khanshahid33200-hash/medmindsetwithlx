@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMtServiceDb, requireStudent } from '@/lib/mt/auth';
 import { handleMtRouteError } from '@/lib/mt/errors';
-import { verifyAndSyncCashfreeOrder } from '@/lib/mt/payments';
+import { grantStudentOrderAccess, verifyAndSyncCashfreeOrder } from '@/lib/mt/payments';
 import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 import { computeCompetitionRanks } from '@/lib/mt/scoring';
 
@@ -60,7 +60,7 @@ export async function GET() {
       db
         .from('mt_orders')
         .select(
-          'id, test_id, amount_paise, original_amount_paise, discount_paise, purchase_type, payment_gateway, payment_method, status, cf_order_id, cf_payment_id, refund_amount_paise, refunded_at, paid_at, created_at'
+          'id, test_id, bundle_id, amount_paise, original_amount_paise, discount_paise, purchase_type, payment_gateway, payment_method, status, cf_order_id, cf_payment_id, refund_amount_paise, refunded_at, paid_at, created_at'
         )
         .eq('student_id', student.studentId)
         .order('created_at', { ascending: false })
@@ -155,13 +155,15 @@ export async function GET() {
       })
       .slice(0, 2);
     let refreshedAccessRows = accessRows;
+    let anyUnlocked = false;
     if (pendingOrders.length > 0) {
-      let anyUnlocked = false;
       for (const po of pendingOrders) {
         const resStatus = await verifyAndSyncCashfreeOrder({
           id: po.id as string,
           student_id: student.studentId,
           test_id: po.test_id as string,
+          bundle_id: (po.bundle_id as string | null) ?? null,
+          purchase_type: (po.purchase_type as string | null) ?? null,
           amount_paise: Number(po.amount_paise),
           status: String(po.status),
         });
@@ -170,14 +172,46 @@ export async function GET() {
           anyUnlocked = true;
         }
       }
-      if (anyUnlocked) {
-        const { data: latestAcc } = await db
-          .from('mt_access')
-          .select('test_id, order_id, granted_at, revoked_at')
-          .eq('student_id', student.studentId)
-          .order('granted_at', { ascending: false });
-        refreshedAccessRows = (latestAcc ?? []) as Array<Record<string, unknown>>;
+    }
+
+    // Heal any paid bundle orders whose included tests are not all unlocked in mt_access yet
+    const paidBundleOrders = (orders ?? []).filter(
+      (o) => o.status === 'paid' && o.purchase_type === 'bundle' && Boolean(o.bundle_id)
+    );
+    if (paidBundleOrders.length > 0) {
+      const currentOwnedSet = new Set(
+        refreshedAccessRows.filter((a) => a.revoked_at === null).map((a) => a.test_id as string)
+      );
+      const bundleTestsById = new Map<string, string[]>();
+      for (const bt of bundleTests ?? []) {
+        const bid = bt.bundle_id as string;
+        const arr = bundleTestsById.get(bid) ?? [];
+        arr.push(bt.test_id as string);
+        bundleTestsById.set(bid, arr);
       }
+      for (const bo of paidBundleOrders) {
+        const bid = bo.bundle_id as string;
+        const tids = bundleTestsById.get(bid) ?? [];
+        if (tids.some((tid) => !currentOwnedSet.has(tid))) {
+          await grantStudentOrderAccess({
+            studentId: student.studentId,
+            testId: bo.test_id as string,
+            bundleId: bid,
+            purchaseType: 'bundle',
+            orderId: bo.id as string,
+          });
+          anyUnlocked = true;
+        }
+      }
+    }
+
+    if (anyUnlocked) {
+      const { data: latestAcc } = await db
+        .from('mt_access')
+        .select('test_id, order_id, access_source, bundle_id, granted_at, revoked_at')
+        .eq('student_id', student.studentId)
+        .order('granted_at', { ascending: false });
+      refreshedAccessRows = (latestAcc ?? []) as Array<Record<string, unknown>>;
     }
 
     const testMap = new Map((tests ?? []).map((t) => [t.id as string, t]));

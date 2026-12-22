@@ -236,7 +236,23 @@ export function MtTestCatalog({
           {displayPapers.map((paper, idx) => {
             const badge = getPyqShortBadge(paper.title, idx);
             const isSelected = activeBundle.owned && paper.id === activeSelectedId;
-            return activeBundle.owned ? (
+            return activeBundle.owned && paper.slug ? (
+              <Link
+                key={paper.id}
+                href={`/mock-tests/exam/${paper.slug}`}
+                className="flex flex-col items-center justify-center rounded-2xl border border-[#007AFF]/40 bg-[#007AFF]/5 px-2 py-5 text-center shadow-2xs transition hover:border-[#007AFF] hover:bg-[#007AFF]/10"
+              >
+                <span className="text-[10px] font-bold tracking-wider text-[#007AFF] uppercase">
+                  {badge.label}
+                </span>
+                <span className="mt-1 text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+                  {badge.number}
+                </span>
+                <span className="mt-1.5 rounded-full bg-[#007AFF] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                  Attempt →
+                </span>
+              </Link>
+            ) : activeBundle.owned ? (
               <button
                 key={paper.id}
                 type="button"
