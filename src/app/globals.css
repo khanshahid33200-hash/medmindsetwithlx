@@ -17,11 +17,19 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
     color: var(--navy-900);
     background-color: #ffffff;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
+    overflow-x: clip;
     font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
     color: var(--navy-900);
     background-color: #ffffff;

@@ -7,13 +7,9 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
-        userAgent: 'Mediapartners-Google',
-        allow: '/',
-      },
-      {
         userAgent: '*',
         allow: '/',
-        disallow: ['/mrshahidbabu', '/mrshahidbabu/', '/api/', '/dashboard'],
+        disallow: ['/mrshahidbabu', '/mrshahidbabu/', '/dashboard', '/dashboard/', '/auth/', '/api/'],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
