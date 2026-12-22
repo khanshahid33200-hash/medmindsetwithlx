@@ -21,6 +21,13 @@ interface TestOption {
   status: string;
 }
 
+interface BundleOption {
+  id: string;
+  title: string;
+  price_paise: number;
+  status: string;
+}
+
 interface StudentDetailData {
   profile: {
     student_id: string;
@@ -79,6 +86,7 @@ interface StudentDetailData {
 export function MtStudentsManager() {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [tests, setTests] = useState<TestOption[]>([]);
+  const [bundles, setBundles] = useState<BundleOption[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -86,10 +94,12 @@ export function MtStudentsManager() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selectedTestByStudent, setSelectedTestByStudent] = useState<Record<string, string>>({});
+  const [selectedBundleByStudent, setSelectedBundleByStudent] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [studentDetail, setStudentDetail] = useState<StudentDetailData | null>(null);
   const [detailActivateTestId, setDetailActivateTestId] = useState('');
+  const [detailBundleId, setDetailBundleId] = useState('');
 
   const loadStudents = useCallback(async (targetPage: number, searchStr: string) => {
     try {
@@ -99,6 +109,7 @@ export function MtStudentsManager() {
       const json = (await res.json()) as {
         students?: StudentRow[];
         tests?: TestOption[];
+        bundles?: BundleOption[];
         total?: number;
         pageSize?: number;
         error?: { message: string };
@@ -106,6 +117,7 @@ export function MtStudentsManager() {
       if (res.ok && json.students) {
         setStudents(json.students);
         setTests(json.tests ?? []);
+        setBundles(json.bundles ?? []);
         setTotal(json.total ?? json.students.length);
         setPageSize(json.pageSize ?? 25);
       } else if (json.error) {
@@ -144,6 +156,7 @@ export function MtStudentsManager() {
     payload:
       | { action: 'grant_access' | 'revoke_access'; student_id: string; test_id: string }
       | { action: 'activate_bought_test'; student_id: string; test_id: string; order_id?: string }
+      | { action: 'grant_bundle_free' | 'activate_bought_bundle'; student_id: string; bundle_id: string }
       | { action: 'block' | 'unblock'; student_id: string }
   ) {
     setBusyId(payload.student_id);
@@ -250,6 +263,8 @@ export function MtStudentsManager() {
               {students.map((st) => {
                 const chosenTestId =
                   selectedTestByStudent[st.student_id] || tests[0]?.id || '';
+                const chosenBundleId =
+                  selectedBundleByStudent[st.student_id] || bundles[0]?.id || '';
                 return (
                   <tr key={st.student_id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
@@ -313,57 +328,107 @@ export function MtStudentsManager() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {tests.length > 0 ? (
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={chosenTestId}
-                            onChange={(e) =>
-                              setSelectedTestByStudent((prev) => ({
-                                ...prev,
-                                [st.student_id]: e.target.value,
-                              }))
-                            }
-                            className="max-w-[170px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px]"
-                          >
-                            {tests.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.title}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={busyId === st.student_id || !chosenTestId}
-                            onClick={() =>
-                              void runAction({
-                                action: 'activate_bought_test',
-                                student_id: st.student_id,
-                                test_id: chosenTestId,
-                              })
-                            }
-                            className="shrink-0 rounded-lg bg-[#0B1F3A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#17355E] disabled:opacity-50"
-                            title="Activate paid test if payment succeeded but test did not unlock"
-                          >
-                            Activate Paid
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === st.student_id || !chosenTestId}
-                            onClick={() =>
-                              void runAction({
-                                action: 'grant_access',
-                                student_id: st.student_id,
-                                test_id: chosenTestId,
-                              })
-                            }
-                            className="shrink-0 rounded-lg bg-[#0D7A5F] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#095C47] disabled:opacity-50"
-                          >
-                            Grant Free
-                          </button>
-                        </div>
-                      ) : (
-                        '—'
-                      )}
+                      <div className="space-y-1.5">
+                        {tests.length > 0 ? (
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={chosenTestId}
+                              onChange={(e) =>
+                                setSelectedTestByStudent((prev) => ({
+                                  ...prev,
+                                  [st.student_id]: e.target.value,
+                                }))
+                              }
+                              className="max-w-[155px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                            >
+                              {tests.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.title}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busyId === st.student_id || !chosenTestId}
+                              onClick={() =>
+                                void runAction({
+                                  action: 'activate_bought_test',
+                                  student_id: st.student_id,
+                                  test_id: chosenTestId,
+                                })
+                              }
+                              className="shrink-0 rounded-lg bg-[#0B1F3A] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#17355E] disabled:opacity-50"
+                              title="Activate paid test if payment succeeded but test did not unlock"
+                            >
+                              Paid
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === st.student_id || !chosenTestId}
+                              onClick={() =>
+                                void runAction({
+                                  action: 'grant_access',
+                                  student_id: st.student_id,
+                                  test_id: chosenTestId,
+                                })
+                              }
+                              className="shrink-0 rounded-lg bg-[#0D7A5F] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#095C47] disabled:opacity-50"
+                            >
+                              Free
+                            </button>
+                          </div>
+                        ) : null}
+                        {bundles.length > 0 ? (
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={chosenBundleId}
+                              onChange={(e) =>
+                                setSelectedBundleByStudent((prev) => ({
+                                  ...prev,
+                                  [st.student_id]: e.target.value,
+                                }))
+                              }
+                              className="max-w-[155px] rounded-lg border border-sky-300 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-[#0B1F3A]"
+                            >
+                              {bundles.map((b) => (
+                                <option key={b.id} value={b.id}>
+                                  Bundle: {b.title} (₹{Math.round(b.price_paise / 100)})
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busyId === st.student_id || !chosenBundleId}
+                              onClick={() =>
+                                void runAction({
+                                  action: 'activate_bought_bundle',
+                                  student_id: st.student_id,
+                                  bundle_id: chosenBundleId,
+                                })
+                              }
+                              className="shrink-0 rounded-lg bg-[#007AFF] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#0066D6] disabled:opacity-50"
+                              title="Activate bundle as Paid and unlock all included tests"
+                            >
+                              Paid Bundle
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === st.student_id || !chosenBundleId}
+                              onClick={() =>
+                                void runAction({
+                                  action: 'grant_bundle_free',
+                                  student_id: st.student_id,
+                                  bundle_id: chosenBundleId,
+                                })
+                              }
+                              className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              title="Grant bundle access for Free"
+                            >
+                              Free Bundle
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-1.5">
@@ -528,6 +593,60 @@ export function MtStudentsManager() {
               </button>
             </div>
           </div>
+
+          {bundles.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
+              <div>
+                <p className="text-xs font-bold text-[#0B1F3A]">
+                  Grant or Activate Bundle Access (All Included Tests)
+                </p>
+                <p className="text-[11px] text-[#486581]">
+                  Unlock every test in the selected bundle for this student as Paid or Free.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={detailBundleId || bundles[0]?.id || ''}
+                  onChange={(e) => setDetailBundleId(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                >
+                  {bundles.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.title} (₹{Math.round(b.price_paise / 100)})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busyId === studentDetail.profile.student_id || !(detailBundleId || bundles[0]?.id)}
+                  onClick={() =>
+                    void runAction({
+                      action: 'activate_bought_bundle',
+                      student_id: studentDetail.profile.student_id,
+                      bundle_id: detailBundleId || bundles[0]?.id || '',
+                    })
+                  }
+                  className="rounded-lg bg-[#007AFF] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0066D6] disabled:opacity-50"
+                >
+                  Activate Paid Bundle
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === studentDetail.profile.student_id || !(detailBundleId || bundles[0]?.id)}
+                  onClick={() =>
+                    void runAction({
+                      action: 'grant_bundle_free',
+                      student_id: studentDetail.profile.student_id,
+                      bundle_id: detailBundleId || bundles[0]?.id || '',
+                    })
+                  }
+                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  Grant Free Bundle
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Payment Orders */}
           <div>

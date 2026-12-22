@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getMtServiceDb, requireAdmin, writeMtAuditLog } from '@/lib/mt/auth';
 import { MtApiError, handleMtRouteError } from '@/lib/mt/errors';
-import { grantStudentTestAccess } from '@/lib/mt/payments';
+import { grantStudentOrderAccess, grantStudentTestAccess } from '@/lib/mt/payments';
 import { MT_RATE_LIMITS, checkMtRateLimit } from '@/lib/mt/rate-limit';
 
 const actionSchema = z.discriminatedUnion('action', [
@@ -17,6 +17,16 @@ const actionSchema = z.discriminatedUnion('action', [
     student_id: z.string().uuid(),
     test_id: z.string().uuid(),
     order_id: z.string().min(1).max(120).optional(),
+  }),
+  z.object({
+    action: z.literal('grant_bundle_free'),
+    student_id: z.string().uuid(),
+    bundle_id: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal('activate_bought_bundle'),
+    student_id: z.string().uuid(),
+    bundle_id: z.string().uuid(),
   }),
   z.object({
     action: z.literal('revoke_access'),
@@ -66,15 +76,21 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [{ data: students, error, count }, { data: tests }, authUsersRes] = await Promise.all([
-      query,
-      db
-        .from('mt_tests')
-        .select('id, title, price_paise, status')
-        .order('created_at', { ascending: false })
-        .limit(100),
-      db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-    ]);
+    const [{ data: students, error, count }, { data: tests }, { data: bundles }, authUsersRes] =
+      await Promise.all([
+        query,
+        db
+          .from('mt_tests')
+          .select('id, title, price_paise, status')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        db
+          .from('mt_bundles')
+          .select('id, title, price_paise, status')
+          .order('created_at', { ascending: false })
+          .limit(50),
+        db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      ]);
 
     if (error) {
       throw new MtApiError('DB_ERROR', error.message, 500);
@@ -124,6 +140,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       students: enriched,
       tests: tests ?? [],
+      bundles: bundles ?? [],
       page,
       pageSize,
       total: count ?? enriched.length,
@@ -227,6 +244,102 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         message: 'Paid test activated and unlocked for student.',
+      });
+    }
+
+    if (body.action === 'grant_bundle_free' || body.action === 'activate_bought_bundle') {
+      const [{ data: bundle }, { data: bTests }] = await Promise.all([
+        db
+          .from('mt_bundles')
+          .select('id, title, price_paise')
+          .eq('id', body.bundle_id)
+          .maybeSingle(),
+        db.from('mt_bundle_tests').select('test_id').eq('bundle_id', body.bundle_id),
+      ]);
+
+      const testIds = Array.from(
+        new Set((bTests ?? []).map((r) => r.test_id as string).filter(Boolean))
+      );
+      if (!bundle || testIds.length === 0) {
+        throw new MtApiError('NOT_FOUND', 'Bundle or included tests not found.', 404);
+      }
+
+      if (body.action === 'grant_bundle_free') {
+        for (const tid of testIds) {
+          await grantStudentTestAccess({
+            studentId: body.student_id,
+            testId: tid,
+            bundleId: bundle.id as string,
+            accessSource: 'admin',
+          });
+        }
+        await writeMtAuditLog(admin.userId, 'grant_bundle_free', 'mt_access', body.student_id, {
+          bundle_id: bundle.id,
+          test_count: testIds.length,
+        });
+        return NextResponse.json({
+          ok: true,
+          message: `Free access granted for bundle "${bundle.title}" (${testIds.length} tests).`,
+        });
+      }
+
+      // activate_bought_bundle: mark/insert paid order and unlock all included tests
+      const nowIso = new Date().toISOString();
+      const { data: existingOrders } = await db
+        .from('mt_orders')
+        .select('id, status')
+        .eq('student_id', body.student_id)
+        .eq('bundle_id', bundle.id as string)
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      let resolvedOrderId: string;
+      const paidOrder = (existingOrders ?? []).find((o) => o.status === 'paid');
+      if (paidOrder) {
+        resolvedOrderId = paidOrder.id as string;
+      } else if (existingOrders && existingOrders[0]) {
+        resolvedOrderId = existingOrders[0].id as string;
+        await db
+          .from('mt_orders')
+          .update({
+            status: 'paid',
+            paid_at: nowIso,
+            payment_gateway: 'Cashfree (Admin Activated)',
+          })
+          .eq('id', resolvedOrderId);
+      } else {
+        resolvedOrderId = `mm_admin_${crypto.randomBytes(10).toString('hex')}`;
+        const { error: insErr } = await db.from('mt_orders').insert({
+          id: resolvedOrderId,
+          student_id: body.student_id,
+          test_id: testIds[0],
+          bundle_id: bundle.id as string,
+          amount_paise: Number(bundle.price_paise ?? 0),
+          original_amount_paise: Number(bundle.price_paise ?? 0),
+          discount_paise: 0,
+          purchase_type: 'bundle',
+          status: 'paid',
+          payment_gateway: 'Admin Activated',
+          paid_at: nowIso,
+        });
+        if (insErr) throw new MtApiError('DB_ERROR', insErr.message, 500);
+      }
+
+      await grantStudentOrderAccess({
+        studentId: body.student_id,
+        testId: testIds[0],
+        bundleId: bundle.id as string,
+        purchaseType: 'bundle',
+        orderId: resolvedOrderId,
+      });
+      await writeMtAuditLog(admin.userId, 'activate_bought_bundle', 'mt_access', body.student_id, {
+        bundle_id: bundle.id,
+        order_id: resolvedOrderId,
+        test_count: testIds.length,
+      });
+      return NextResponse.json({
+        ok: true,
+        message: `Paid bundle "${bundle.title}" activated (${testIds.length} tests unlocked).`,
       });
     }
 
