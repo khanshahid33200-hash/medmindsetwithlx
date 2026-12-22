@@ -36,6 +36,7 @@ interface PurchasedTest {
   question_count: number;
   max_marks: number;
   status: string;
+  created_at?: string;
 }
 
 interface AvailableTest {
@@ -52,6 +53,7 @@ interface AvailableTest {
   question_count: number;
   max_marks: number;
   isOffer?: boolean;
+  created_at?: string;
 }
 
 interface StudentOffer {
@@ -63,6 +65,7 @@ interface StudentOffer {
   original_price_paise: number;
   tests: Array<{ id: string; title: string; price_paise: number }>;
   all_owned: boolean;
+  created_at?: string;
 }
 
 interface RecentPerfRow {
@@ -893,6 +896,7 @@ export function MtStudentDashboard({
                       owned: true,
                       purchase_type: t.purchase_type,
                       purchase_date: t.purchase_date,
+                      created_at: t.created_at,
                       attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
                     })
                   ),
@@ -909,6 +913,7 @@ export function MtStudentDashboard({
                       price_paise: t.price_paise,
                       status: 'published',
                       owned: false,
+                      created_at: t.created_at,
                       attempted: data.recentTestPerformance.some((r) => r.test_id === t.id),
                     })
                   ),
@@ -925,6 +930,7 @@ export function MtStudentDashboard({
                       price_paise: o.price_paise,
                       status: 'published',
                       owned: o.all_owned,
+                      created_at: o.created_at,
                       isBundle: true,
                       bundleTests: o.tests,
                     })

@@ -22,6 +22,7 @@ export interface MtCatalogItem {
   language_label?: string;
   isBundle?: boolean;
   bundleTests?: Array<{ id: string; title: string; price_paise: number }>;
+  created_at?: string;
 }
 
 interface MtTestCatalogProps {
@@ -69,7 +70,16 @@ export function MtTestCatalog({
     [items]
   );
 
-  const bundleOffers = useMemo(() => items.filter((i) => i.isBundle), [items]);
+  const bundleOffers = useMemo(
+    () =>
+      items
+        .filter((i) => i.isBundle)
+        .sort(
+          (a, b) =>
+            new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        ),
+    [items]
+  );
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -93,7 +103,7 @@ export function MtTestCatalog({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((item) => {
+    const list = items.filter((item) => {
       if (item.isBundle) return false;
       if (topTab === 'attempted' && !item.attempted) return false;
       if (pillFilter === 'all' && item.category === 'NORCET PYQ') return false;
@@ -118,6 +128,9 @@ export function MtTestCatalog({
         (item.description || '').toLowerCase().includes(q)
       );
     });
+    return list.sort(
+      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+    );
   }, [items, search, topTab, pillFilter]);
 
   async function handleShare(item: MtCatalogItem) {

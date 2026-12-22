@@ -202,6 +202,7 @@ export async function GET() {
           question_count: qCount,
           max_marks: maxMarks,
           status: t.status as string,
+          created_at: t.created_at as string,
         };
       })
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
@@ -225,6 +226,7 @@ export async function GET() {
           payment_url: (t.payment_url as string | null) ?? null,
           question_count: qCount,
           max_marks: maxMarks,
+          created_at: t.created_at as string,
         };
       });
 
@@ -446,6 +448,7 @@ export async function GET() {
           original_price_paise: originalPricePaise,
           tests: includedTests,
           all_owned: allOwned,
+          created_at: b.created_at as string,
         };
       })
       .filter((o) => o.tests.length > 0 && o.price_paise > 0);
