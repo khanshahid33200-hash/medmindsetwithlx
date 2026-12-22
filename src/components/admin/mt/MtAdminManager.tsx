@@ -156,8 +156,30 @@ function slugify(value: string): string {
     .slice(0, 80);
 }
 
+interface BundleAnalyticsRow {
+  id: string;
+  slug: string;
+  title: string;
+  status: string;
+  price_paise: number;
+  test_count: number;
+  test_ids: string[];
+  question_count: number;
+  unique_bought: number;
+  revenue_paise: number;
+  refund_paise: number;
+  unique_attempted: number;
+  unique_submitted: number;
+  attempt_count: number;
+  in_progress_count: number;
+  completion_rate: number;
+  best_score: number | null;
+}
+
 export function MtAdminManager() {
   const [tests, setTests] = useState<MtTestSummary[]>([]);
+  const [bundleAnalytics, setBundleAnalytics] = useState<BundleAnalyticsRow[]>([]);
+  const [showIndividualPyq, setShowIndividualPyq] = useState(false);
   const [analyticsSummary, setAnalyticsSummary] = useState<MtAnalyticsSummary | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [refreshingList, setRefreshingList] = useState(false);
@@ -210,11 +232,13 @@ export function MtAdminManager() {
       const res = await fetch('/api/admin/mt/tests');
       const json = (await res.json()) as {
         tests?: MtTestSummary[];
+        bundle_analytics?: BundleAnalyticsRow[];
         summary?: MtAnalyticsSummary;
         error?: { message: string };
       };
       if (res.ok && json.tests) {
         setTests(json.tests);
+        setBundleAnalytics(json.bundle_analytics ?? []);
         if (json.summary) setAnalyticsSummary(json.summary);
       } else if (json.error) {
         setFeedback({ ok: false, text: json.error.message });
@@ -708,19 +732,32 @@ export function MtAdminManager() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-[#0B1F3A]">
-            Test-Wise Analytics &amp; Management ({tests.length})
+            Test &amp; Bundle Analytics
           </h2>
-          <button
-            type="button"
-            disabled={loadingList || refreshingList}
-            onClick={() => {
-              setRefreshingList(true);
-              void loadTests();
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-60"
-          >
-            {refreshingList ? 'Refreshing...' : '↻ Refresh Analytics'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {tests.some((t) => t.category === 'NORCET PYQ') ? (
+              <button
+                type="button"
+                onClick={() => setShowIndividualPyq((prev) => !prev)}
+                className="rounded-lg border border-[#007AFF]/40 bg-[#007AFF]/5 px-3 py-1.5 text-xs font-semibold text-[#007AFF] hover:bg-[#007AFF]/10"
+              >
+                {showIndividualPyq
+                  ? 'Hide Individual PYQ Tests ▲'
+                  : `See Analytics for Each Test (${tests.filter((t) => t.category === 'NORCET PYQ').length} PYQ Papers) ▼`}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              disabled={loadingList || refreshingList}
+              onClick={() => {
+                setRefreshingList(true);
+                void loadTests();
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 disabled:opacity-60"
+            >
+              {refreshingList ? 'Refreshing...' : '↻ Refresh Analytics'}
+            </button>
+          </div>
         </div>
         {loadingList ? (
           <p className="mt-3 text-sm text-[#627D98]">Loading mock tests...</p>
@@ -747,7 +784,70 @@ export function MtAdminManager() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {tests.map((t) => (
+                {!showIndividualPyq
+                  ? bundleAnalytics.map((b) => (
+                      <tr key={`bundle-${b.id}`} className="bg-sky-50/40 hover:bg-sky-50">
+                        <td className="px-3 py-2.5">
+                          <p className="font-bold text-[#0B1F3A]">
+                            {b.title}
+                            <span className="ml-2 rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[10px] font-bold text-[#007AFF] uppercase">
+                              Bundle ({b.test_count} tests)
+                            </span>
+                          </p>
+                          <p className="text-xs text-[#627D98]">{b.slug}</p>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold uppercase text-emerald-800">
+                            {b.status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-medium">
+                          ₹{(b.price_paise / 100).toFixed(0)}
+                        </td>
+                        <td className="px-3 py-2.5">{b.question_count}</td>
+                        <td className="px-3 py-2.5 font-semibold text-[#095C47]">
+                          {b.unique_bought}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-[#0B1F3A]">
+                          {b.unique_attempted}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className="font-semibold text-[#0D7A5F]">
+                            {b.unique_submitted}
+                          </span>
+                          <span className="ml-1.5 text-[11px] text-[#627D98]">
+                            ({b.completion_rate}%)
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-[#0B1F3A]">
+                          {b.best_score !== null ? b.best_score : '—'}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className="font-bold text-[#095C47]">
+                            ₹{(b.revenue_paise / 100).toFixed(0)}
+                          </span>
+                          {b.refund_paise > 0 ? (
+                            <span className="ml-1 text-[11px] text-rose-700">
+                              (-₹{(b.refund_paise / 100).toFixed(0)})
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5">{b.attempt_count}</td>
+                        <td className="px-3 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setShowIndividualPyq(true)}
+                            className="rounded-lg border border-[#007AFF]/40 bg-white px-3 py-1.5 text-xs font-semibold text-[#007AFF] hover:bg-sky-50"
+                          >
+                            See Each Test
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  : null}
+                {tests
+                  .filter((t) => showIndividualPyq || t.category !== 'NORCET PYQ')
+                  .map((t) => (
                   <tr
                     key={t.id}
                     onClick={() => {

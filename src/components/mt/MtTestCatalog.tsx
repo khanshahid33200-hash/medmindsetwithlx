@@ -235,8 +235,8 @@ export function MtTestCatalog({
         <div className="grid grid-cols-3 gap-3">
           {displayPapers.map((paper, idx) => {
             const badge = getPyqShortBadge(paper.title, idx);
-            const isSelected = paper.id === activeSelectedId;
-            return (
+            const isSelected = activeBundle.owned && paper.id === activeSelectedId;
+            return activeBundle.owned ? (
               <button
                 key={paper.id}
                 type="button"
@@ -267,12 +267,29 @@ export function MtTestCatalog({
                   </span>
                 ) : null}
               </button>
+            ) : (
+              <div
+                key={paper.id}
+                className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-2 py-5 text-center shadow-2xs"
+              >
+                <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                  {badge.label}
+                </span>
+                <span className="mt-1 text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+                  {badge.number}
+                </span>
+                {paper.question_count > 0 ? (
+                  <span className="mt-1 text-[10px] font-medium text-slate-400">
+                    {paper.question_count} Qs
+                  </span>
+                ) : null}
+              </div>
             );
           })}
         </div>
 
-        {/* Selected Paper Info Strip */}
-        {selectedPaper ? (
+        {/* Bundle / Selected Paper Info Strip */}
+        {activeBundle.owned && selectedPaper ? (
           <div className="rounded-2xl border border-slate-200/80 bg-[#F8F9FB] px-4 py-3 text-xs">
             <p className="font-bold text-[#0F172A]">{selectedPaper.title}</p>
             <p className="mt-0.5 text-slate-500">
@@ -281,7 +298,16 @@ export function MtTestCatalog({
                 : 'Included in this bundle'}
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="rounded-2xl border border-[#007AFF]/20 bg-[#007AFF]/5 px-4 py-3 text-xs text-[#0F172A]">
+            <p className="font-bold text-[#007AFF]">
+              All {displayPapers.length} Papers Included in One Bundle
+            </p>
+            <p className="mt-0.5 text-slate-600">
+              Single papers cannot be bought separately. One payment of ₹{bundlePriceRupees} unlocks all {displayPapers.length} NORCET PYQ papers together.
+            </p>
+          </div>
+        )}
 
         {/* Bottom Royal Blue Pill CTA */}
         <div className="pt-1">
@@ -301,14 +327,14 @@ export function MtTestCatalog({
             >
               {buyingTestId === activeBundle.id
                 ? 'Opening Cashfree...'
-                : `Start Bundle · Pay ₹${bundlePriceRupees}`}
+                : `Buy All ${displayPapers.length} Papers Bundle · ₹${bundlePriceRupees}`}
             </button>
           ) : (
             <Link
               href="/login"
               className="flex h-12 w-full items-center justify-center rounded-full bg-[#007AFF] px-6 text-sm font-bold text-white shadow-md shadow-[#007AFF]/25 transition hover:bg-[#0066D6]"
             >
-              Login to Start Bundle · ₹{bundlePriceRupees}
+              Login to Buy Bundle · ₹{bundlePriceRupees}
             </Link>
           )}
         </div>

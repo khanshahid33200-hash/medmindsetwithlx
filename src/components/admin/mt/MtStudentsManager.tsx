@@ -26,6 +26,7 @@ interface BundleOption {
   title: string;
   price_paise: number;
   status: string;
+  test_ids?: string[];
 }
 
 interface StudentDetailData {
@@ -86,6 +87,7 @@ interface StudentDetailData {
 export function MtStudentsManager() {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [tests, setTests] = useState<TestOption[]>([]);
+  const [allTests, setAllTests] = useState<TestOption[]>([]);
   const [bundles, setBundles] = useState<BundleOption[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -109,6 +111,7 @@ export function MtStudentsManager() {
       const json = (await res.json()) as {
         students?: StudentRow[];
         tests?: TestOption[];
+        all_tests?: TestOption[];
         bundles?: BundleOption[];
         total?: number;
         pageSize?: number;
@@ -117,6 +120,7 @@ export function MtStudentsManager() {
       if (res.ok && json.students) {
         setStudents(json.students);
         setTests(json.tests ?? []);
+        setAllTests(json.all_tests ?? json.tests ?? []);
         setBundles(json.bundles ?? []);
         setTotal(json.total ?? json.students.length);
         setPageSize(json.pageSize ?? 25);
@@ -156,7 +160,11 @@ export function MtStudentsManager() {
     payload:
       | { action: 'grant_access' | 'revoke_access'; student_id: string; test_id: string }
       | { action: 'activate_bought_test'; student_id: string; test_id: string; order_id?: string }
-      | { action: 'grant_bundle_free' | 'activate_bought_bundle'; student_id: string; bundle_id: string }
+      | {
+          action: 'grant_bundle_free' | 'activate_bought_bundle' | 'revoke_bundle_access';
+          student_id: string;
+          bundle_id: string;
+        }
       | { action: 'block' | 'unblock'; student_id: string }
   ) {
     setBusyId(payload.student_id);
@@ -182,7 +190,7 @@ export function MtStudentsManager() {
     }
   }
 
-  const testTitleMap = new Map(tests.map((t) => [t.id, t.title]));
+  const testTitleMap = new Map(allTests.map((t) => [t.id, t.title]));
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -301,29 +309,68 @@ export function MtStudentsManager() {
                         <span className="text-[#627D98]">None</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
-                          {st.unlocked_test_ids.map((tid) => (
-                            <span
-                              key={tid}
-                              className="inline-flex items-center gap-1 rounded-full bg-[#EDF7F4] px-2.5 py-0.5 text-[11px] font-semibold text-[#095C47]"
-                            >
-                              {testTitleMap.get(tid) || 'Test'}
-                              <button
-                                type="button"
-                                disabled={busyId === st.student_id}
-                                onClick={() =>
-                                  void runAction({
-                                    action: 'revoke_access',
-                                    student_id: st.student_id,
-                                    test_id: tid,
-                                  })
-                                }
-                                title="Revoke access"
-                                className="ml-1 text-rose-700 hover:text-rose-900"
+                          {bundles
+                            .filter(
+                              (b) =>
+                                (b.test_ids?.length ?? 0) > 0 &&
+                                b.test_ids!.every((tid) => st.unlocked_test_ids.includes(tid))
+                            )
+                            .map((b) => (
+                              <span
+                                key={`b-${b.id}`}
+                                className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-[#007AFF]"
                               >
-                                ×
-                              </button>
-                            </span>
-                          ))}
+                                {b.title} ({b.test_ids?.length ?? 0} tests)
+                                <button
+                                  type="button"
+                                  disabled={busyId === st.student_id}
+                                  onClick={() =>
+                                    void runAction({
+                                      action: 'revoke_bundle_access',
+                                      student_id: st.student_id,
+                                      bundle_id: b.id,
+                                    })
+                                  }
+                                  title="Revoke entire bundle"
+                                  className="ml-1 text-rose-700 hover:text-rose-900"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          {st.unlocked_test_ids
+                            .filter((tid) => {
+                              const coveredByBundle = bundles.some(
+                                (b) =>
+                                  (b.test_ids?.length ?? 0) > 0 &&
+                                  b.test_ids!.includes(tid) &&
+                                  b.test_ids!.every((bt) => st.unlocked_test_ids.includes(bt))
+                              );
+                              return !coveredByBundle;
+                            })
+                            .map((tid) => (
+                              <span
+                                key={tid}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#EDF7F4] px-2.5 py-0.5 text-[11px] font-semibold text-[#095C47]"
+                              >
+                                {testTitleMap.get(tid) || 'Test'}
+                                <button
+                                  type="button"
+                                  disabled={busyId === st.student_id}
+                                  onClick={() =>
+                                    void runAction({
+                                      action: 'revoke_access',
+                                      student_id: st.student_id,
+                                      test_id: tid,
+                                    })
+                                  }
+                                  title="Revoke access"
+                                  className="ml-1 text-rose-700 hover:text-rose-900"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
                         </div>
                       )}
                     </td>

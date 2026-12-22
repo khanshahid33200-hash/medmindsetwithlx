@@ -29,6 +29,11 @@ const actionSchema = z.discriminatedUnion('action', [
     bundle_id: z.string().uuid(),
   }),
   z.object({
+    action: z.literal('revoke_bundle_access'),
+    student_id: z.string().uuid(),
+    bundle_id: z.string().uuid(),
+  }),
+  z.object({
     action: z.literal('revoke_access'),
     student_id: z.string().uuid(),
     test_id: z.string().uuid(),
@@ -76,12 +81,12 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [{ data: students, error, count }, { data: tests }, { data: bundles }, authUsersRes] =
+    const [{ data: students, error, count }, { data: tests }, { data: bundles }, { data: bLinks }, authUsersRes] =
       await Promise.all([
         query,
         db
           .from('mt_tests')
-          .select('id, title, price_paise, status')
+          .select('id, title, category, price_paise, status')
           .order('created_at', { ascending: false })
           .limit(100),
         db
@@ -89,6 +94,7 @@ export async function GET(request: NextRequest) {
           .select('id, title, price_paise, status')
           .order('created_at', { ascending: false })
           .limit(50),
+        db.from('mt_bundle_tests').select('bundle_id, test_id'),
         db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       ]);
 
@@ -137,10 +143,22 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const bundleTestIdsMap = new Map<string, string[]>();
+    for (const l of bLinks ?? []) {
+      const bid = l.bundle_id as string;
+      const arr = bundleTestIdsMap.get(bid) ?? [];
+      arr.push(l.test_id as string);
+      bundleTestIdsMap.set(bid, arr);
+    }
+
     return NextResponse.json({
       students: enriched,
-      tests: tests ?? [],
-      bundles: bundles ?? [],
+      tests: (tests ?? []).filter((t) => t.category !== 'NORCET PYQ'),
+      all_tests: tests ?? [],
+      bundles: (bundles ?? []).map((b) => ({
+        ...b,
+        test_ids: bundleTestIdsMap.get(b.id as string) ?? [],
+      })),
       page,
       pageSize,
       total: count ?? enriched.length,
@@ -247,7 +265,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (body.action === 'grant_bundle_free' || body.action === 'activate_bought_bundle') {
+    if (
+      body.action === 'grant_bundle_free' ||
+      body.action === 'activate_bought_bundle' ||
+      body.action === 'revoke_bundle_access'
+    ) {
       const [{ data: bundle }, { data: bTests }] = await Promise.all([
         db
           .from('mt_bundles')
@@ -264,15 +286,31 @@ export async function POST(request: NextRequest) {
         throw new MtApiError('NOT_FOUND', 'Bundle or included tests not found.', 404);
       }
 
+      if (body.action === 'revoke_bundle_access') {
+        await db
+          .from('mt_access')
+          .update({ revoked_at: new Date().toISOString() })
+          .eq('student_id', body.student_id)
+          .in('test_id', testIds);
+        await writeMtAuditLog(admin.userId, 'revoke_bundle_access', 'mt_access', body.student_id, {
+          bundle_id: bundle.id,
+          test_count: testIds.length,
+        });
+        return NextResponse.json({
+          ok: true,
+          message: `Revoked bundle "${bundle.title}" (${testIds.length} tests).`,
+        });
+      }
+
       if (body.action === 'grant_bundle_free') {
-        for (const tid of testIds) {
-          await grantStudentTestAccess({
-            studentId: body.student_id,
-            testId: tid,
-            bundleId: bundle.id as string,
-            accessSource: 'admin',
-          });
-        }
+        await grantStudentOrderAccess({
+          studentId: body.student_id,
+          testId: testIds[0],
+          bundleId: bundle.id as string,
+          purchaseType: 'bundle',
+          orderId: null,
+          accessSource: 'admin',
+        });
         await writeMtAuditLog(admin.userId, 'grant_bundle_free', 'mt_access', body.student_id, {
           bundle_id: bundle.id,
           test_count: testIds.length,

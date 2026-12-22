@@ -1249,12 +1249,14 @@ export function MtExamEngine({ slug }: { slug: string }) {
         <div className="mt-6 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-5">
           <div>
             <p className="text-sm font-bold text-[#0B1F3A]">
-              Unlock {test.title} — ₹{(test.price_paise / 100).toFixed(0)}
+              {test.category === 'NORCET PYQ'
+                ? `Unlock ${test.title} via NORCET PYQ Bundle`
+                : `Unlock ${test.title} — ₹${(test.price_paise / 100).toFixed(0)}`}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[#486581]">
-              Pay securely via Cashfree UPI / Cards / NetBanking. Please enter your{' '}
-              <strong>Google Sign-In email</strong> (or registered mobile number) on the Cashfree
-              form so your test unlocks automatically after payment.
+              {test.category === 'NORCET PYQ'
+                ? 'NORCET Previous Year Papers are unlocked together through the NORCET PYQ Bundle on your Dashboard.'
+                : 'Pay securely via Cashfree UPI / Cards / NetBanking from your Student Dashboard to unlock this test automatically.'}
             </p>
           </div>
 

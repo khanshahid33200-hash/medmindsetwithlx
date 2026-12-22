@@ -46,7 +46,8 @@ export async function grantStudentOrderAccess(params: {
   testId: string;
   bundleId?: string | null;
   purchaseType?: string | null;
-  orderId: string;
+  orderId?: string | null;
+  accessSource?: 'single' | 'bundle' | 'admin';
 }) {
   if (params.purchaseType === 'bundle' && params.bundleId) {
     const db = getMtServiceDb();
@@ -59,14 +60,34 @@ export async function grantStudentOrderAccess(params: {
       new Set((bundleTests ?? []).map((row) => row.test_id as string).filter(Boolean))
     );
     if (testIds.length > 0) {
-      for (const tid of testIds) {
-        await grantStudentTestAccess({
-          studentId: params.studentId,
-          testId: tid,
-          orderId: params.orderId,
-          bundleId: params.bundleId,
-          accessSource: 'bundle',
-        });
+      const nowIso = new Date().toISOString();
+      const source = params.accessSource ?? 'bundle';
+      const { error } = await db.from('mt_access').upsert(
+        testIds.map((tid) => ({
+          student_id: params.studentId,
+          test_id: tid,
+          order_id: params.orderId ?? null,
+          bundle_id: params.bundleId ?? null,
+          access_source: source,
+          granted_at: nowIso,
+          revoked_at: null,
+        })),
+        { onConflict: 'student_id,test_id' }
+      );
+      if (error) {
+        const { error: fallbackErr } = await db.from('mt_access').upsert(
+          testIds.map((tid) => ({
+            student_id: params.studentId,
+            test_id: tid,
+            order_id: params.orderId ?? null,
+            granted_at: nowIso,
+            revoked_at: null,
+          })),
+          { onConflict: 'student_id,test_id' }
+        );
+        if (fallbackErr) {
+          throw new Error(`Failed to grant bundle mt_access: ${fallbackErr.message}`);
+        }
       }
       return;
     }
@@ -75,8 +96,8 @@ export async function grantStudentOrderAccess(params: {
   await grantStudentTestAccess({
     studentId: params.studentId,
     testId: params.testId,
-    orderId: params.orderId,
-    accessSource: 'single',
+    orderId: params.orderId ?? null,
+    accessSource: params.accessSource ?? 'single',
   });
 }
 

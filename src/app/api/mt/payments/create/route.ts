@@ -79,12 +79,19 @@ export async function POST(request: NextRequest) {
     } else {
       const { data: test } = await db
         .from('mt_tests')
-        .select('id, slug, title, price_paise, payment_url, status')
+        .select('id, slug, title, category, price_paise, payment_url, status')
         .eq('id', targetTestId)
         .maybeSingle();
 
       if (!test || test.status !== 'published') {
         throw new MtApiError('NOT_FOUND', 'Mock test is not available for purchase.', 404);
+      }
+      if (test.category === 'NORCET PYQ') {
+        throw new MtApiError(
+          'BUNDLE_ONLY',
+          'NORCET Previous Year Papers are available only through the NORCET PYQ Bundle.',
+          400
+        );
       }
       if (Number(test.price_paise) <= 0) {
         throw new MtApiError('FREE_TEST', 'This mock test is free and does not require payment.', 400);

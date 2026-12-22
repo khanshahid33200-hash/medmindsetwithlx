@@ -206,7 +206,86 @@ export async function GET() {
       total_refund_paise: totalRefundPaise,
     };
 
-    return NextResponse.json({ tests: enriched, summary });
+    const [{ data: bundleRows }, { data: bundleLinkRows }, { data: bundleOrderRows }] =
+      await Promise.all([
+        db
+          .from('mt_bundles')
+          .select('id, slug, title, price_paise, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(25),
+        db.from('mt_bundle_tests').select('bundle_id, test_id'),
+        db
+          .from('mt_orders')
+          .select('id, bundle_id, student_id, amount_paise, refund_amount_paise, status')
+          .not('bundle_id', 'is', null)
+          .in('status', ['paid', 'refunded', 'partially_refunded']),
+      ]);
+
+    const enrichedById = new Map(enriched.map((t) => [t.id as string, t]));
+    const bLinksMap = new Map<string, string[]>();
+    for (const l of bundleLinkRows ?? []) {
+      const bid = l.bundle_id as string;
+      const arr = bLinksMap.get(bid) ?? [];
+      arr.push(l.test_id as string);
+      bLinksMap.set(bid, arr);
+    }
+
+    const bundleAnalytics = (bundleRows ?? []).map((b) => {
+      const bid = b.id as string;
+      const tids = bLinksMap.get(bid) ?? [];
+      const bOrders = (bundleOrderRows ?? []).filter((o) => o.bundle_id === bid);
+      const paidStudents = new Set(
+        bOrders.filter((o) => o.status === 'paid').map((o) => String(o.student_id || o.id))
+      );
+      const refundedStudents = new Set(
+        bOrders.filter((o) => o.status === 'refunded').map((o) => String(o.student_id || o.id))
+      );
+      const bPrice = Number(b.price_paise ?? 0);
+
+      const attStudents = new Set<string>();
+      const subStudents = new Set<string>();
+      let totalAtt = 0;
+      let totalSub = 0;
+      let totalInProg = 0;
+      let totalQs = 0;
+      let bestScore: number | null = null;
+
+      for (const tid of tids) {
+        const t = enrichedById.get(tid);
+        if (!t) continue;
+        totalQs += t.question_count;
+        totalAtt += t.attempt_count;
+        totalSub += t.submitted_count;
+        totalInProg += t.in_progress_count;
+        if (t.best_score !== null && (bestScore === null || t.best_score > bestScore)) {
+          bestScore = t.best_score;
+        }
+        for (const sid of uniqueAttempted.get(tid) ?? []) attStudents.add(sid);
+        for (const sid of uniqueSubmitted.get(tid) ?? []) subStudents.add(sid);
+      }
+
+      return {
+        id: bid,
+        slug: b.slug as string,
+        title: b.title as string,
+        status: b.status as string,
+        price_paise: bPrice,
+        test_count: tids.length,
+        test_ids: tids,
+        question_count: totalQs,
+        unique_bought: paidStudents.size,
+        revenue_paise: paidStudents.size * bPrice,
+        refund_paise: refundedStudents.size * bPrice,
+        unique_attempted: attStudents.size,
+        unique_submitted: subStudents.size,
+        attempt_count: totalAtt,
+        in_progress_count: totalInProg,
+        completion_rate: totalAtt > 0 ? Math.round((totalSub / totalAtt) * 100) : 0,
+        best_score: bestScore,
+      };
+    });
+
+    return NextResponse.json({ tests: enriched, bundle_analytics: bundleAnalytics, summary });
   } catch (err) {
     return handleMtRouteError(err);
   }
