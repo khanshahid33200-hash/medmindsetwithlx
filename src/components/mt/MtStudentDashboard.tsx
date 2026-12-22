@@ -7,16 +7,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
 import { MtTestCatalog, type MtCatalogItem } from '@/components/mt/MtTestCatalog';
 import {
+  ArrowRight,
   Bell,
   BookOpen,
-  Calendar,
   ChevronRight,
   ClipboardList,
   Clock,
   CreditCard,
+  Download,
+  ExternalLink,
+  FileText,
+  Gift,
   Home,
   LogOut,
   Menu,
+  Play,
+  Search,
+  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -714,27 +721,7 @@ export function MtStudentDashboard({
           {/* ============================================================== */}
           {tab === 'home' ? (
             <div className="space-y-5">
-              {/* Active Exam Resume Strip */}
-              {data.activeAttempt ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-4 shadow-sm sm:px-6">
-                  <div>
-                    <p className="text-[11px] font-extrabold tracking-wider text-amber-800 uppercase">
-                      Exam in Progress
-                    </p>
-                    <p className="mt-0.5 text-base font-extrabold text-[#0F172A]">
-                      {data.activeAttempt.test_title}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/mock-tests/exam/${data.activeAttempt.test_slug}`}
-                    className="inline-flex min-h-[40px] items-center rounded-full bg-[#007AFF] px-5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#0066D6]"
-                  >
-                    Resume Test →
-                  </Link>
-                </div>
-              ) : null}
-
-              {/* 1. Hero Welcome Card (Rich 3D App Style) */}
+              {/* 1. Hero Welcome Card (Rich 3D App Style - Explicit White Text) */}
               <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_16px_36px_-10px_rgba(13,59,153,0.45)] sm:p-7">
                 {/* Ambient Glow Flares */}
                 <div className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-cyan-400/25 blur-2xl" />
@@ -742,9 +729,11 @@ export function MtStudentDashboard({
 
                 <div className="relative z-10 flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-blue-100 sm:text-sm">Hello,</p>
-                    <h2 className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xl font-extrabold tracking-tight sm:text-3xl">
-                      <span className="truncate">{data.profile.full_name || firstName}</span>
+                    <p className="text-xs font-semibold text-blue-100 sm:text-sm">Hello,</p>
+                    <h2 className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xl font-extrabold tracking-tight text-white sm:text-3xl">
+                      <span className="truncate text-white">
+                        {data.profile.full_name || firstName}
+                      </span>
                       <Image
                         src="/icons/3d/waving_hand_3d.png"
                         alt=""
@@ -764,7 +753,7 @@ export function MtStudentDashboard({
                       className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
                     >
                       <span>Let&apos;s Start</span>
-                      <span>→</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
@@ -788,6 +777,183 @@ export function MtStudentDashboard({
                   </div>
                 </div>
               </div>
+
+              {/* 2. Unified 3-in-1 Spotlight Banner: Continue Test + Latest Uploaded Test + Offer */}
+              {(() => {
+                const allTestsSorted = [
+                  ...data.purchasedTests.map((t) => ({
+                    id: t.id,
+                    slug: t.slug,
+                    title: t.title,
+                    question_count: t.question_count,
+                    duration_min: t.duration_min,
+                    price_paise: 0,
+                    owned: true,
+                    created_at: t.created_at || t.purchase_date,
+                  })),
+                  ...data.availableTests.map((t) => ({
+                    id: t.id,
+                    slug: t.slug,
+                    title: t.title,
+                    question_count: t.question_count,
+                    duration_min: t.duration_min,
+                    price_paise: t.price_paise,
+                    owned: false,
+                    created_at: t.created_at || '',
+                  })),
+                ].sort(
+                  (a, b) =>
+                    new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+                );
+
+                const latestTest = allTestsSorted[0] ?? null;
+                const continueTest = data.activeAttempt
+                  ? {
+                      slug: data.activeAttempt.test_slug,
+                      title: data.activeAttempt.test_title,
+                      isOngoing: true,
+                    }
+                  : data.purchasedTests[0]
+                    ? {
+                        slug: data.purchasedTests[0].slug,
+                        title: data.purchasedTests[0].title,
+                        isOngoing: false,
+                      }
+                    : null;
+                const topOffer = (data.offers ?? [])[0] ?? null;
+
+                return (
+                  <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#071B4E] via-[#0E3A96] to-[#1A6CE8] p-4 text-white shadow-[0_16px_34px_-10px_rgba(13,59,153,0.42)] sm:p-5">
+                    <div className="pointer-events-none absolute -top-10 right-10 h-36 w-36 rounded-full bg-cyan-400/20 blur-2xl" />
+                    <div className="relative z-10 grid gap-3 lg:grid-cols-3">
+                      {/* Slot 1: Continue Test */}
+                      <div className="flex flex-col justify-between rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-200 uppercase">
+                            <Play className="h-3 w-3 fill-current" />
+                            <span>
+                              {continueTest?.isOngoing ? 'Resume Ongoing' : 'Continue Test'}
+                            </span>
+                          </span>
+                          <h3 className="mt-2 line-clamp-1 text-sm font-extrabold text-white sm:text-base">
+                            {continueTest ? continueTest.title : 'Start Your First Mock Test'}
+                          </h3>
+                          <p className="mt-0.5 text-[11px] text-blue-100">
+                            {continueTest?.isOngoing
+                              ? 'Your timer & saved answers are waiting'
+                              : continueTest
+                                ? 'Unlocked & ready to attempt anytime'
+                                : 'Explore NORCET & GIMS mock papers'}
+                          </p>
+                        </div>
+                        <div className="mt-3">
+                          {continueTest ? (
+                            <Link
+                              href={`/mock-tests/exam/${continueTest.slug}`}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#0A2568] shadow-xs transition hover:bg-blue-50"
+                            >
+                              <span>{continueTest.isOngoing ? 'Resume Now' : 'Attempt Now'}</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setTab('tests')}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#0A2568] shadow-xs transition hover:bg-blue-50"
+                            >
+                              <span>Browse Tests</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Slot 2: New Latest Uploaded Test */}
+                      <div className="flex flex-col justify-between rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-cyan-200 uppercase">
+                            <Sparkles className="h-3 w-3" />
+                            <span>Latest Uploaded Test</span>
+                          </span>
+                          <h3 className="mt-2 line-clamp-1 text-sm font-extrabold text-white sm:text-base">
+                            {latestTest ? latestTest.title : 'New Mock Tests Coming Soon'}
+                          </h3>
+                          <p className="mt-0.5 flex items-center gap-2 text-[11px] text-blue-100">
+                            {latestTest ? (
+                              <>
+                                <span>{latestTest.question_count} Qs</span>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  {latestTest.duration_min} Mins
+                                </span>
+                                <span>·</span>
+                                <span className="font-bold text-amber-300">
+                                  {latestTest.owned
+                                    ? 'Unlocked'
+                                    : `₹${Math.round(latestTest.price_paise / 100)}`}
+                                </span>
+                              </>
+                            ) : (
+                              'Stay tuned for new papers'
+                            )}
+                          </p>
+                        </div>
+                        <div className="mt-3">
+                          {latestTest?.owned ? (
+                            <Link
+                              href={`/mock-tests/exam/${latestTest.slug}`}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400 px-4 py-1.5 text-xs font-extrabold text-[#061848] shadow-xs transition hover:bg-cyan-300"
+                            >
+                              <span>Start Latest</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setTab('tests')}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400 px-4 py-1.5 text-xs font-extrabold text-[#061848] shadow-xs transition hover:bg-cyan-300"
+                            >
+                              <span>Unlock Latest</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Slot 3: Active Offer */}
+                      <div className="flex flex-col justify-between rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-400/20 to-orange-500/20 p-4 backdrop-blur-sm">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#0A2568] uppercase">
+                            <Gift className="h-3 w-3" />
+                            <span>Special Offer</span>
+                          </span>
+                          <h3 className="mt-2 line-clamp-1 text-sm font-extrabold text-white sm:text-base">
+                            {topOffer
+                              ? `${topOffer.title} · ₹${Math.round(topOffer.price_paise / 100)}`
+                              : 'NORCET PYQ Bundle Deal'}
+                          </h3>
+                          <p className="mt-0.5 text-[11px] text-amber-100">
+                            {topOffer
+                              ? `All ${topOffer.tests.length} papers unlocked together`
+                              : 'Save big on complete mock test bundles'}
+                          </p>
+                        </div>
+                        <div className="mt-3">
+                          <button
+                            type="button"
+                            onClick={() => setTab('tests')}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-extrabold text-[#0A2568] shadow-xs transition hover:bg-amber-200"
+                          >
+                            <span>View Offer</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* 2. 6-Card Interactive 3D Action Grid */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -990,122 +1156,9 @@ export function MtStudentDashboard({
                 </div>
               </div>
 
-              {/* 4. Featured / Next Test Spotlight Banner */}
-              {(() => {
-                const featuredUnlocked = data.purchasedTests[0];
-                const featuredAvail =
-                  data.availableTests.find((t) => t.category !== 'NORCET PYQ') ??
-                  data.availableTests[0];
-                const spotlight = featuredUnlocked ?? featuredAvail;
-                if (!spotlight) return null;
-                const isUnlocked = Boolean(featuredUnlocked);
-                return (
-                  <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_16px_34px_-10px_rgba(13,59,153,0.45)] sm:p-6">
-                    <div className="pointer-events-none absolute -right-8 -bottom-10 h-44 w-44 rounded-full bg-cyan-400/20 blur-2xl" />
-                    <div className="relative z-10 flex items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase backdrop-blur-xs">
-                          <Calendar className="h-3 w-3 text-cyan-200" />
-                          <span>{isUnlocked ? 'Unlocked & Ready' : 'Upcoming Test'}</span>
-                        </span>
-                        <h3 className="mt-2 truncate text-base font-extrabold tracking-tight sm:text-xl">
-                          {spotlight.title}
-                        </h3>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-blue-100 sm:text-xs">
-                          <span className="inline-flex items-center gap-1">
-                            <ClipboardList className="h-3.5 w-3.5 text-cyan-200" />
-                            {spotlight.question_count} Questions
-                          </span>
-                          <span>|</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-cyan-200" />
-                            {spotlight.duration_min} Mins
-                          </span>
-                          <span>|</span>
-                          <span>{spotlight.max_marks} Marks</span>
-                        </p>
-                        <div className="mt-4">
-                          {isUnlocked ? (
-                            <Link
-                              href={`/mock-tests/exam/${spotlight.slug}`}
-                              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
-                            >
-                              Start Now →
-                            </Link>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setTab('tests')}
-                              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
-                            >
-                              Unlock &amp; Start →
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <Image
-                        src="/icons/3d/bullseye_3d.png"
-                        alt=""
-                        width={96}
-                        height={96}
-                        className="h-20 w-20 shrink-0 object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.4)] sm:h-24 sm:w-24"
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* 5. Special Offers Banner */}
-              <div className="relative overflow-hidden rounded-[22px] border border-amber-200/90 bg-gradient-to-r from-[#FFF7DF] via-[#FFFDF7] to-[#FEF0C7] p-4 shadow-[0_10px_24px_-8px_rgba(217,119,6,0.18)] sm:px-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-col items-center">
-                      <Image
-                        src="/icons/3d/crown_3d.png"
-                        alt=""
-                        width={32}
-                        height={32}
-                        className="h-8 w-8 object-contain drop-shadow-xs"
-                      />
-                      <span className="-mt-1 rounded-md bg-gradient-to-r from-amber-400 to-yellow-500 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-[#0A2568] uppercase shadow-2xs">
-                        Special Offers
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-[#0F172A] sm:text-sm">
-                        {(data.offers ?? []).length > 0
-                          ? `${data.offers![0].title} — ₹${Math.round(data.offers![0].price_paise / 100)}`
-                          : 'Get Exclusive Offers'}
-                      </p>
-                      <p className="text-[11px] font-medium text-slate-600">
-                        {(data.offers ?? []).length > 0
-                          ? `Unlock all ${data.offers![0].tests.length} papers together in one bundle`
-                          : 'on Premium PYQ Bundles & Mock Tests'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTab('tests')}
-                      className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[#0A2568] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#0E44A8] active:scale-95"
-                    >
-                      Explore Offers →
-                    </button>
-                    <Image
-                      src="/icons/3d/wrapped_gift_3d.png"
-                      alt=""
-                      width={36}
-                      height={36}
-                      className="hidden h-9 w-9 object-contain drop-shadow-xs sm:block"
-                    />
-                  </div>
-                </div>
-              </div>
-
               {/* Ready to Attempt (Top Unlocked Tests) */}
               {data.purchasedTests.length > 0 ? (
-                <div className="rounded-2xl border border-[#007AFF]/25 bg-white p-5 shadow-2xs sm:p-6">
+                <div className="rounded-[22px] border border-blue-100/80 bg-white p-5 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-extrabold text-[#0F172A]">
@@ -1118,7 +1171,7 @@ export function MtStudentDashboard({
                     <button
                       type="button"
                       onClick={() => setTab('tests')}
-                      className="text-xs font-bold text-[#007AFF] hover:underline"
+                      className="text-xs font-bold text-[#1A73E8] hover:underline"
                     >
                       View All Tests →
                     </button>
@@ -1127,7 +1180,7 @@ export function MtStudentDashboard({
                     {data.purchasedTests.slice(0, 4).map((t) => (
                       <div
                         key={t.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#F8F9FB] p-3.5"
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-blue-100/80 bg-[#F5F8FE] p-3.5 transition hover:border-blue-300"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold text-[#0F172A]">{t.title}</p>
@@ -1137,7 +1190,7 @@ export function MtStudentDashboard({
                         </div>
                         <Link
                           href={`/mock-tests/exam/${t.slug}`}
-                          className="shrink-0 rounded-full bg-[#007AFF] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0066D6]"
+                          className="shrink-0 rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-4 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95"
                         >
                           Start →
                         </Link>
@@ -1455,30 +1508,58 @@ export function MtStudentDashboard({
           {/* ============================================================== */}
           {tab === 'materials' ? (
             <div className="space-y-5">
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-                <input
-                  type="search"
-                  value={pdfQuery}
-                  onChange={(e) => setPdfQuery(e.target.value)}
-                  placeholder="Search study PDFs by title..."
-                  className="w-full rounded-full border border-slate-300 px-4 py-2 text-sm sm:max-w-sm"
-                />
-                <select
-                  value={pdfCategory}
-                  onChange={(e) => setPdfCategory(e.target.value)}
-                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A]"
-                >
-                  <option value="all">All Categories</option>
-                  {PDF_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+              {/* Header + Search + Category Filter */}
+              <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_14px_30px_-10px_rgba(13,59,153,0.4)] sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-xs ring-1 ring-white/20">
+                      <Image
+                        src="/icons/3d/books_3d.png"
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 object-contain drop-shadow-md"
+                      />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                        Study Material &amp; PDFs
+                      </h2>
+                      <p className="text-xs text-blue-100">
+                        {filteredPdfs.length} curated notes, high-yield sheets &amp; answer keys
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-blue-200" />
+                    <input
+                      type="search"
+                      value={pdfQuery}
+                      onChange={(e) => setPdfQuery(e.target.value)}
+                      placeholder="Search study PDFs by title..."
+                      className="h-10 w-full rounded-full border border-white/25 bg-white/15 pr-4 pl-10 text-xs font-medium text-white placeholder:text-blue-200 focus:border-white focus:bg-white/20 focus:outline-none sm:text-sm"
+                    />
+                  </div>
+                  <select
+                    value={pdfCategory}
+                    onChange={(e) => setPdfCategory(e.target.value)}
+                    className="h-10 rounded-full border border-white/25 bg-white px-4 text-xs font-bold text-[#0A2568] shadow-xs focus:outline-none"
+                  >
+                    <option value="all">All Categories</option>
+                    {PDF_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {filteredPdfs.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#627D98]">
+                <div className="rounded-[22px] border border-blue-100/80 bg-white p-10 text-center text-sm font-medium text-slate-500 shadow-sm">
                   No study PDFs match your search.
                 </div>
               ) : (
@@ -1486,36 +1567,45 @@ export function MtStudentDashboard({
                   {filteredPdfs.map((pdf) => (
                     <div
                       key={pdf.id}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                      className="group flex flex-col justify-between rounded-[22px] border border-blue-100/80 bg-white p-5 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
                     >
                       <div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="rounded-full bg-[#EDF7F4] px-2.5 py-0.5 font-semibold text-[#095C47]">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-[#0A2568]">
+                            <FileText className="h-3 w-3 text-[#1A73E8]" />
                             {pdf.category}
                           </span>
-                          <span className="text-[#627D98]">{formatDate(pdf.created_at)}</span>
+                          <span className="text-[11px] font-medium text-slate-400">
+                            {formatDate(pdf.created_at)}
+                          </span>
                         </div>
-                        <h3 className="mt-3 text-base font-bold text-[#0B1F3A]">📄 {pdf.title}</h3>
+                        <h3 className="mt-3 text-base font-extrabold text-[#0F172A] group-hover:text-[#0A2568]">
+                          {pdf.title}
+                        </h3>
                         {pdf.description ? (
-                          <p className="mt-1.5 text-xs text-[#486581]">{pdf.description}</p>
+                          <p className="mt-1.5 line-clamp-2 text-xs text-slate-500">
+                            {pdf.description}
+                          </p>
                         ) : null}
                       </div>
-                      <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                      <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3.5">
                         <a
                           href={pdf.drive_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 rounded-full bg-[#0D7A5F] px-3 py-2 text-center text-xs font-semibold text-white"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95"
                         >
-                          View PDF
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>View PDF</span>
                         </a>
                         <a
                           href={getDriveDownloadUrl(pdf.drive_url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 rounded-full border border-slate-300 px-3 py-2 text-center text-xs font-semibold text-[#0B1F3A]"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/50 px-3 py-2 text-xs font-bold text-[#0A2568] transition hover:bg-blue-100"
                         >
-                          Download PDF
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Download</span>
                         </a>
                       </div>
                     </div>
@@ -1529,42 +1619,64 @@ export function MtStudentDashboard({
           {/* 4. PAYMENT HISTORY                                             */}
           {/* ============================================================== */}
           {tab === 'payments' ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-              <h2 className="text-lg font-bold text-[#0B1F3A]">
-                Payment History ({data.paymentHistory.length})
-              </h2>
-              {data.paymentHistory.length === 0 ? (
-                <p className="mt-3 text-sm text-[#627D98]">No transactions found yet.</p>
-              ) : (
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-[11px] font-semibold text-[#627D98] uppercase">
-                        <th className="px-2 py-2.5">Date</th>
-                        <th className="px-2 py-2.5">Product</th>
-                        <th className="px-2 py-2.5">Order ID</th>
-                        <th className="px-2 py-2.5">Final Paid</th>
-                        <th className="px-2 py-2.5">Status</th>
-                        <th className="px-2 py-2.5 text-right">Receipt</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
+            <div className="space-y-5">
+              <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_14px_30px_-10px_rgba(13,59,153,0.4)] sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-xs ring-1 ring-white/20">
+                      <Image
+                        src="/icons/3d/credit_card_3d.png"
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 object-contain drop-shadow-md"
+                      />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                        Payment History
+                      </h2>
+                      <p className="text-xs text-blue-100">
+                        {data.paymentHistory.length} total transactions · Cashfree verified receipts
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-right backdrop-blur-xs">
+                    <p className="text-[10px] font-bold tracking-wider text-blue-100 uppercase">
+                      Successful Orders
+                    </p>
+                    <p className="text-lg font-extrabold text-white">
+                      {data.paymentHistory.filter((tx) => tx.status === 'Successful').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-[22px] border border-blue-100/80 bg-white p-4 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6">
+                {data.paymentHistory.length === 0 ? (
+                  <p className="py-6 text-center text-sm font-medium text-slate-500">
+                    No transactions found yet.
+                  </p>
+                ) : (
+                  <>
+                    {/* Mobile Card List */}
+                    <div className="space-y-3 sm:hidden">
                       {data.paymentHistory.map((tx) => (
-                        <tr key={tx.id}>
-                          <td className="px-2 py-3 text-[#627D98]">{formatDate(tx.created_at)}</td>
-                          <td className="px-2 py-3 font-semibold">
-                            {tx.product_name}
-                            <span className="block text-[11px] font-normal text-[#627D98]">
-                              {tx.purchase_type} · {tx.payment_gateway}
-                            </span>
-                          </td>
-                          <td className="px-2 py-3 font-mono text-xs">{tx.order_id}</td>
-                          <td className="px-2 py-3 font-bold">
-                            ₹{(tx.amount_paise / 100).toFixed(2)}
-                          </td>
-                          <td className="px-2 py-3">
+                        <div
+                          key={tx.id}
+                          className="rounded-2xl border border-slate-200/80 bg-[#F8FAFE] p-4"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-extrabold text-[#0F172A]">
+                                {tx.product_name}
+                              </p>
+                              <p className="text-[11px] font-medium text-slate-500">
+                                {formatDate(tx.created_at)} · {tx.purchase_type}
+                              </p>
+                            </div>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
                                 tx.status === 'Successful'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : tx.status === 'Failed'
@@ -1576,29 +1688,104 @@ export function MtStudentDashboard({
                             >
                               {tx.status}
                             </span>
-                          </td>
-                          <td className="px-2 py-3 text-right space-x-2">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedTx(tx)}
-                              className="text-xs font-semibold text-[#0D7A5F] underline"
-                            >
-                              Details
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => downloadReceipt(tx)}
-                              className="text-xs font-semibold text-[#0B1F3A] underline"
-                            >
-                              Receipt
-                            </button>
-                          </td>
-                        </tr>
+                          </div>
+                          <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5">
+                            <span className="text-sm font-extrabold text-[#0A2568]">
+                              ₹{(tx.amount_paise / 100).toFixed(2)}
+                            </span>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTx(tx)}
+                                className="rounded-full border border-blue-200 bg-white px-3 py-1 text-[11px] font-bold text-[#0A2568]"
+                              >
+                                Details
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadReceipt(tx)}
+                                className="rounded-full bg-[#0A2568] px-3 py-1 text-[11px] font-bold text-white"
+                              >
+                                Receipt
+                              </button>
+                            </div>
+                          </div>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden overflow-x-auto sm:block">
+                      <table className="w-full text-left text-xs sm:text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                            <th className="px-2 py-2.5">Date</th>
+                            <th className="px-2 py-2.5">Product</th>
+                            <th className="px-2 py-2.5">Order ID</th>
+                            <th className="px-2 py-2.5">Final Paid</th>
+                            <th className="px-2 py-2.5">Status</th>
+                            <th className="px-2 py-2.5 text-right">Receipt</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {data.paymentHistory.map((tx) => (
+                            <tr key={tx.id} className="hover:bg-blue-50/40">
+                              <td className="px-2 py-3 text-slate-500">
+                                {formatDate(tx.created_at)}
+                              </td>
+                              <td className="px-2 py-3 font-bold text-[#0F172A]">
+                                {tx.product_name}
+                                <span className="block text-[11px] font-normal text-slate-500">
+                                  {tx.purchase_type} · {tx.payment_gateway}
+                                </span>
+                              </td>
+                              <td className="px-2 py-3 font-mono text-xs text-slate-600">
+                                {tx.order_id}
+                              </td>
+                              <td className="px-2 py-3 font-extrabold text-[#0A2568]">
+                                ₹{(tx.amount_paise / 100).toFixed(2)}
+                              </td>
+                              <td className="px-2 py-3">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                    tx.status === 'Successful'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : tx.status === 'Failed'
+                                        ? 'bg-rose-100 text-rose-800'
+                                        : tx.status.includes('Refund')
+                                          ? 'bg-purple-100 text-purple-800'
+                                          : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {tx.status}
+                                </span>
+                              </td>
+                              <td className="px-2 py-3 text-right">
+                                <div className="inline-flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedTx(tx)}
+                                    className="rounded-full border border-blue-200 bg-blue-50/60 px-3 py-1 text-xs font-bold text-[#0A2568] hover:bg-blue-100"
+                                  >
+                                    Details
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadReceipt(tx)}
+                                    className="rounded-full bg-[#0A2568] px-3 py-1 text-xs font-bold text-white hover:bg-[#0E44A8]"
+                                  >
+                                    Receipt
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           ) : null}
 
@@ -1606,149 +1793,169 @@ export function MtStudentDashboard({
           {/* 5. PROFILE                                                     */}
           {/* ============================================================== */}
           {tab === 'profile' ? (
-            <form
-              onSubmit={handleSaveProfile}
-              className="max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6"
-            >
-              <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 pb-5">
-                {data.profile.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={data.profile.avatar_url}
-                    alt={data.profile.full_name}
-                    className="h-16 w-16 rounded-full border border-slate-200 object-cover"
-                  />
-                ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#0B1F3A] text-lg font-bold text-[#E7D4A5]">
-                    {firstName[0]}
+            <form onSubmit={handleSaveProfile} className="max-w-3xl space-y-5">
+              {/* Royal Blue Profile Header */}
+              <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_14px_30px_-10px_rgba(13,59,153,0.4)] sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    {data.profile.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={data.profile.avatar_url}
+                        alt={data.profile.full_name}
+                        className="h-16 w-16 rounded-full border-2 border-white/60 object-cover shadow-md"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/50 bg-white/15 text-xl font-extrabold text-white shadow-md">
+                        {firstName[0]}
+                      </div>
+                    )}
+                    <div>
+                      <h2 className="text-lg font-extrabold text-white sm:text-xl">
+                        {data.profile.full_name}
+                      </h2>
+                      <p className="text-xs text-blue-100">{data.profile.email}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                          {data.profile.student_code}
+                        </span>
+                        <span className="text-[11px] text-blue-100">
+                          Joined {formatDate(data.profile.created_at)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                )}
-                <div>
-                  <h2 className="text-lg font-bold text-[#0B1F3A]">{data.profile.full_name}</h2>
-                  <p className="text-xs text-[#627D98]">{data.profile.email}</p>
-                  <p className="mt-1 text-xs font-semibold text-[#0D7A5F]">
-                    Student ID: {data.profile.student_code} · Joined{' '}
-                    {formatDate(data.profile.created_at)}
-                  </p>
+                  <Image
+                    src="/icons/3d/identification_card_3d.png"
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="hidden h-14 w-14 object-contain drop-shadow-md sm:block"
+                  />
                 </div>
               </div>
 
-              {profileMsg ? (
-                <div
-                  className={`rounded-xl px-4 py-2.5 text-xs font-medium ${
-                    profileMsg.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'
-                  }`}
-                >
-                  {profileMsg.text}
-                </div>
-              ) : null}
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-[#243B53]">
-                    Google Email (Read-Only)
-                  </label>
-                  <input
-                    type="email"
-                    readOnly
-                    value={data.profile.email}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-[#627D98]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#243B53]">
-                    Leaderboard Nickname
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#243B53]">
-                    Mobile Number (10 Digits)
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="98XXXXXXXX"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#243B53]">
-                    Date of Birth
-                  </label>
-                  <input
-                    type="date"
-                    value={dob}
-                    onChange={(e) => setDob(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#243B53]">Gender</label>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              {/* Editable Profile Card */}
+              <div className="space-y-5 rounded-[22px] border border-blue-100/80 bg-white p-5 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6">
+                {profileMsg ? (
+                  <div
+                    className={`rounded-xl px-4 py-2.5 text-xs font-semibold ${
+                      profileMsg.ok
+                        ? 'bg-emerald-50 text-emerald-900'
+                        : 'bg-rose-50 text-rose-900'
+                    }`}
                   >
-                    <option value="">Select</option>
-                    <option value="Female">Female</option>
-                    <option value="Male">Male</option>
-                    <option value="Other">Other</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
-                  </select>
+                    {profileMsg.text}
+                  </div>
+                ) : null}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A]">
+                      Google Email (Read-Only)
+                    </label>
+                    <input
+                      type="email"
+                      readOnly
+                      value={data.profile.email}
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm text-slate-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A]">
+                      Leaderboard Nickname
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1A73E8] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A]">
+                      Mobile Number (10 Digits)
+                    </label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="98XXXXXXXX"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1A73E8] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A]">
+                      Date of Birth
+                    </label>
+                    <input
+                      type="date"
+                      value={dob}
+                      onChange={(e) => setDob(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1A73E8] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A]">Gender</label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-[#1A73E8] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    >
+                      <option value="">Select</option>
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                      <option value="Other">Other</option>
+                      <option value="Prefer not to say">Prefer not to say</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A]">State</label>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={stateName}
+                      onChange={(e) => setStateName(e.target.value)}
+                      placeholder="e.g., Uttar Pradesh"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1A73E8] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-[#0F172A]">City</label>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="e.g., Lucknow"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#1A73E8] focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-[#243B53]">State</label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={stateName}
-                    onChange={(e) => setStateName(e.target.value)}
-                    placeholder="e.g., Uttar Pradesh"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
+                <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4">
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="min-h-[44px] rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-7 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                  >
+                    {savingProfile ? 'Saving...' : 'Save Profile'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmLogout(true)}
+                    className="min-h-[44px] rounded-full border border-rose-300 bg-rose-50 px-6 text-sm font-bold text-rose-700 transition hover:bg-rose-100"
+                  >
+                    Logout
+                  </button>
                 </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-[#243B53]">City</label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="e.g., Lucknow"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="min-h-[44px] rounded-full bg-[#0D7A5F] px-6 text-sm font-semibold text-white hover:bg-[#095C47] disabled:opacity-60"
-                >
-                  {savingProfile ? 'Saving...' : 'Save Profile'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmLogout(true)}
-                  className="min-h-[44px] rounded-full border border-rose-300 px-5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
-                >
-                  Logout
-                </button>
               </div>
             </form>
           ) : null}
