@@ -19,6 +19,7 @@ import {
   FileText,
   Gift,
   Home,
+  Loader2,
   LogOut,
   Menu,
   Play,
@@ -203,6 +204,11 @@ export function MtStudentDashboard({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<DashboardPayload | null>(null);
 
+  // Lazy-loaded sections (only fetched when user clicks or opens tab)
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [paymentsLoaded, setPaymentsLoaded] = useState(false);
+
   // Payment return / Buy Now state
   const [buyingTestId, setBuyingTestId] = useState<string | null>(null);
   const [phonePromptTest, setPhonePromptTest] = useState<AvailableTest | null>(null);
@@ -250,6 +256,56 @@ export function MtStudentDashboard({
       setLoading(false);
     }
   }, [router]);
+
+  const loadHistory = useCallback(async () => {
+    if (loadingHistory || historyLoaded) return;
+    setLoadingHistory(true);
+    try {
+      const res = await fetch('/api/mt/student/dashboard?section=history');
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        bestRank: number | null;
+        performance: DashboardPayload['performance'];
+        recentTestPerformance: DashboardPayload['recentTestPerformance'];
+      };
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              stats: { ...prev.stats, bestRank: json.bestRank },
+              performance: json.performance,
+              recentTestPerformance: json.recentTestPerformance,
+            }
+          : prev
+      );
+      setHistoryLoaded(true);
+    } catch {
+      setError('Could not load test history. Please try again.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [loadingHistory, historyLoaded]);
+
+  useEffect(() => {
+    if (tab !== 'payments' || !data || paymentsLoaded) return;
+    let active = true;
+    async function fetchPayments() {
+      try {
+        const res = await fetch('/api/mt/student/dashboard?section=payments');
+        if (!active || !res.ok) return;
+        const json = (await res.json()) as { paymentHistory: PaymentRow[] };
+        if (!active) return;
+        setData((prev) => (prev ? { ...prev, paymentHistory: json.paymentHistory } : prev));
+        setPaymentsLoaded(true);
+      } catch {
+        if (active) setError('Could not load payment history. Please try again.');
+      }
+    }
+    void fetchPayments();
+    return () => {
+      active = false;
+    };
+  }, [tab, data, paymentsLoaded]);
 
   useEffect(() => {
     let active = true;
@@ -487,13 +543,14 @@ export function MtStudentDashboard({
     return (
       <div className="min-h-screen bg-[#F4F8FB] p-6 lg:pl-72">
         <div className="mx-auto max-w-5xl animate-pulse space-y-5 pt-6">
-          <div className="h-10 w-64 rounded-xl bg-slate-200" />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-24 rounded-2xl bg-slate-200" />
+          <div className="h-32 rounded-2xl bg-gradient-to-r from-blue-200/70 to-indigo-200/70" />
+          <div className="h-24 rounded-2xl bg-blue-100/80" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="h-28 rounded-2xl bg-white/90 shadow-xs" />
             ))}
           </div>
-          <div className="h-56 rounded-2xl bg-slate-200" />
+          <div className="h-24 rounded-2xl bg-white/90" />
         </div>
       </div>
     );
@@ -721,64 +778,62 @@ export function MtStudentDashboard({
           {/* ============================================================== */}
           {tab === 'home' ? (
             <div className="space-y-5">
-              {/* 1. Hero Welcome Card (Rich 3D App Style - Explicit White Text) */}
-              <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-5 text-white shadow-[0_16px_36px_-10px_rgba(13,59,153,0.45)] sm:p-7">
+              {/* 1. Hero Welcome Card (Compact on Mobile, Rich on Desktop) */}
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#061848] via-[#0B3996] to-[#1A6CE8] p-4 text-white shadow-[0_12px_28px_-10px_rgba(13,59,153,0.45)] sm:rounded-[26px] sm:p-7">
                 {/* Ambient Glow Flares */}
-                <div className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-cyan-400/25 blur-2xl" />
-                <div className="pointer-events-none absolute -bottom-14 left-1/3 h-36 w-36 rounded-full bg-blue-400/20 blur-2xl" />
+                <div className="pointer-events-none absolute -top-12 -right-10 h-36 w-36 rounded-full bg-cyan-400/25 blur-2xl sm:h-44 sm:w-44" />
 
                 <div className="relative z-10 flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-blue-100 sm:text-sm">Hello,</p>
-                    <h2 className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xl font-extrabold tracking-tight text-white sm:text-3xl">
+                    <p className="text-[11px] font-semibold text-blue-100 sm:text-sm">Hello,</p>
+                    <h2 className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold tracking-tight text-white sm:text-3xl">
                       <span className="truncate text-white">
                         {data.profile.full_name || firstName}
                       </span>
                       <Image
                         src="/icons/3d/waving_hand_3d.png"
                         alt=""
-                        width={32}
-                        height={32}
-                        className="inline-block h-6 w-6 shrink-0 drop-shadow-md sm:h-8 sm:w-8"
+                        width={28}
+                        height={28}
+                        className="inline-block h-5 w-5 shrink-0 drop-shadow-md sm:h-8 sm:w-8"
                       />
                     </h2>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-blue-100 sm:text-sm">
-                      Keep Learning. Keep Improving.
-                      <br className="sm:hidden" />{' '}
+                    <p className="mt-1 text-[11px] text-blue-100 sm:text-sm">
+                      <span className="hidden sm:inline">Keep Learning. Keep Improving. </span>
                       <span className="font-bold text-amber-300">Crack NORCET</span> with Confidence!
                     </p>
                     <button
                       type="button"
                       onClick={() => setTab('tests')}
-                      className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-5 text-xs font-extrabold text-[#0A2568] shadow-md transition hover:scale-[1.02] hover:bg-blue-50 active:scale-95 sm:min-h-[42px] sm:px-6"
+                      className="mt-2.5 inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white px-4 text-[11px] font-extrabold text-[#0A2568] shadow-md transition hover:bg-blue-50 active:scale-95 sm:mt-4 sm:min-h-[42px] sm:px-6 sm:text-xs"
                     >
                       <span>Let&apos;s Start</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  {/* 3D Medical Illustration (Visible on Mobile & Desktop) */}
-                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center sm:h-32 sm:w-32">
-                    <div className="absolute inset-1 rounded-3xl bg-white/10 backdrop-blur-xs ring-1 ring-white/20" />
+                  {/* 3D Medical Illustration */}
+                  <div className="relative flex h-16 w-16 shrink-0 items-center justify-center sm:h-32 sm:w-32">
+                    <div className="absolute inset-0.5 rounded-2xl bg-white/10 backdrop-blur-xs ring-1 ring-white/20 sm:rounded-3xl" />
                     <Image
                       src="/icons/3d/books_3d.png"
                       alt=""
                       width={96}
                       height={96}
-                      className="relative z-10 h-16 w-16 translate-y-2 object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24"
+                      className="relative z-10 h-12 w-12 translate-y-1 object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24 sm:translate-y-2"
                     />
                     <Image
                       src="/icons/3d/stethoscope_3d.png"
                       alt=""
                       width={64}
                       height={64}
-                      className="absolute -top-1 -right-1 z-20 h-12 w-12 -rotate-12 object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.4)] sm:h-16 sm:w-16"
+                      className="absolute -top-1 -right-1 z-20 h-8 w-8 -rotate-12 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.4)] sm:h-16 sm:w-16"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* 2. Unified 3-in-1 Spotlight Banner: Continue Test + Latest Uploaded Test + Offer */}
+              {/* 2. Compact Unified 3-in-1 Spotlight Banner: Continue Test + Latest Test + Offer */}
               {(() => {
                 const allTestsSorted = [
                   ...data.purchasedTests.map((t) => ({
@@ -791,16 +846,18 @@ export function MtStudentDashboard({
                     owned: true,
                     created_at: t.created_at || t.purchase_date,
                   })),
-                  ...data.availableTests.map((t) => ({
-                    id: t.id,
-                    slug: t.slug,
-                    title: t.title,
-                    question_count: t.question_count,
-                    duration_min: t.duration_min,
-                    price_paise: t.price_paise,
-                    owned: false,
-                    created_at: t.created_at || '',
-                  })),
+                  ...data.availableTests
+                    .filter((t) => t.category !== 'NORCET PYQ')
+                    .map((t) => ({
+                      id: t.id,
+                      slug: t.slug,
+                      title: t.title,
+                      question_count: t.question_count,
+                      duration_min: t.duration_min,
+                      price_paise: t.price_paise,
+                      owned: false,
+                      created_at: t.created_at || '',
+                    })),
                 ].sort(
                   (a, b) =>
                     new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
@@ -823,62 +880,59 @@ export function MtStudentDashboard({
                 const topOffer = (data.offers ?? [])[0] ?? null;
 
                 return (
-                  <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#071B4E] via-[#0E3A96] to-[#1A6CE8] p-4 text-white shadow-[0_16px_34px_-10px_rgba(13,59,153,0.42)] sm:p-5">
-                    <div className="pointer-events-none absolute -top-10 right-10 h-36 w-36 rounded-full bg-cyan-400/20 blur-2xl" />
-                    <div className="relative z-10 grid gap-3 lg:grid-cols-3">
+                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#071B4E] via-[#0E3A96] to-[#1A6CE8] p-3 text-white shadow-[0_12px_28px_-10px_rgba(13,59,153,0.42)] sm:rounded-[26px] sm:p-5">
+                    <div className="relative z-10 grid gap-2 sm:gap-3 lg:grid-cols-3">
                       {/* Slot 1: Continue Test */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-200 uppercase">
-                            <Play className="h-3 w-3 fill-current" />
-                            <span>
-                              {continueTest?.isOngoing ? 'Resume Ongoing' : 'Continue Test'}
-                            </span>
+                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 backdrop-blur-sm sm:flex-col sm:items-stretch sm:justify-between sm:rounded-2xl sm:p-4">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-emerald-200 uppercase sm:text-[10px]">
+                            <Play className="h-2.5 w-2.5 fill-current" />
+                            <span>{continueTest?.isOngoing ? 'Resume' : 'Continue Test'}</span>
                           </span>
-                          <h3 className="mt-2 line-clamp-1 text-sm font-extrabold text-white sm:text-base">
-                            {continueTest ? continueTest.title : 'Start Your First Mock Test'}
+                          <h3 className="mt-1 truncate text-xs font-extrabold text-white sm:mt-2 sm:text-base">
+                            {continueTest ? continueTest.title : 'Start First Mock Test'}
                           </h3>
-                          <p className="mt-0.5 text-[11px] text-blue-100">
+                          <p className="mt-0.5 hidden text-[11px] text-blue-100 sm:block">
                             {continueTest?.isOngoing
                               ? 'Your timer & saved answers are waiting'
                               : continueTest
-                                ? 'Unlocked & ready to attempt anytime'
-                                : 'Explore NORCET & GIMS mock papers'}
+                                ? 'Unlocked & ready to attempt'
+                                : 'Explore NORCET & GIMS papers'}
                           </p>
                         </div>
-                        <div className="mt-3">
+                        <div className="shrink-0 sm:mt-3">
                           {continueTest ? (
                             <Link
                               href={`/mock-tests/exam/${continueTest.slug}`}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#0A2568] shadow-xs transition hover:bg-blue-50"
+                              className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#0A2568] shadow-xs transition hover:bg-blue-50 sm:px-4 sm:text-xs"
                             >
-                              <span>{continueTest.isOngoing ? 'Resume Now' : 'Attempt Now'}</span>
-                              <ArrowRight className="h-3.5 w-3.5" />
+                              <span>{continueTest.isOngoing ? 'Resume' : 'Attempt'}</span>
+                              <ArrowRight className="h-3 w-3" />
                             </Link>
                           ) : (
                             <button
                               type="button"
                               onClick={() => setTab('tests')}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#0A2568] shadow-xs transition hover:bg-blue-50"
+                              className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#0A2568] shadow-xs transition hover:bg-blue-50 sm:px-4 sm:text-xs"
                             >
-                              <span>Browse Tests</span>
-                              <ArrowRight className="h-3.5 w-3.5" />
+                              <span>Start</span>
+                              <ArrowRight className="h-3 w-3" />
                             </button>
                           )}
                         </div>
                       </div>
 
                       {/* Slot 2: New Latest Uploaded Test */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-cyan-200 uppercase">
-                            <Sparkles className="h-3 w-3" />
-                            <span>Latest Uploaded Test</span>
+                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 backdrop-blur-sm sm:flex-col sm:items-stretch sm:justify-between sm:rounded-2xl sm:p-4">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/20 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-cyan-200 uppercase sm:text-[10px]">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            <span>Latest Upload</span>
                           </span>
-                          <h3 className="mt-2 line-clamp-1 text-sm font-extrabold text-white sm:text-base">
-                            {latestTest ? latestTest.title : 'New Mock Tests Coming Soon'}
+                          <h3 className="mt-1 truncate text-xs font-extrabold text-white sm:mt-2 sm:text-base">
+                            {latestTest ? latestTest.title : 'New Tests Soon'}
                           </h3>
-                          <p className="mt-0.5 flex items-center gap-2 text-[11px] text-blue-100">
+                          <p className="mt-0.5 hidden items-center gap-2 text-[11px] text-blue-100 sm:flex">
                             {latestTest ? (
                               <>
                                 <span>{latestTest.question_count} Qs</span>
@@ -899,54 +953,58 @@ export function MtStudentDashboard({
                             )}
                           </p>
                         </div>
-                        <div className="mt-3">
+                        <div className="shrink-0 sm:mt-3">
                           {latestTest?.owned ? (
                             <Link
                               href={`/mock-tests/exam/${latestTest.slug}`}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400 px-4 py-1.5 text-xs font-extrabold text-[#061848] shadow-xs transition hover:bg-cyan-300"
+                              className="inline-flex items-center gap-1 rounded-full bg-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-[#061848] shadow-xs transition hover:bg-cyan-300 sm:px-4 sm:text-xs"
                             >
-                              <span>Start Latest</span>
-                              <ArrowRight className="h-3.5 w-3.5" />
+                              <span>Open</span>
+                              <ArrowRight className="h-3 w-3" />
                             </Link>
                           ) : (
                             <button
                               type="button"
                               onClick={() => setTab('tests')}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400 px-4 py-1.5 text-xs font-extrabold text-[#061848] shadow-xs transition hover:bg-cyan-300"
+                              className="inline-flex items-center gap-1 rounded-full bg-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-[#061848] shadow-xs transition hover:bg-cyan-300 sm:px-4 sm:text-xs"
                             >
-                              <span>Unlock Latest</span>
-                              <ArrowRight className="h-3.5 w-3.5" />
+                              <span>
+                                {latestTest
+                                  ? `₹${Math.round(latestTest.price_paise / 100)}`
+                                  : 'Unlock'}
+                              </span>
+                              <ArrowRight className="h-3 w-3" />
                             </button>
                           )}
                         </div>
                       </div>
 
                       {/* Slot 3: Active Offer */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-400/20 to-orange-500/20 p-4 backdrop-blur-sm">
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#0A2568] uppercase">
-                            <Gift className="h-3 w-3" />
-                            <span>Special Offer</span>
+                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-300/40 bg-gradient-to-br from-amber-400/20 to-orange-500/20 px-3 py-2.5 backdrop-blur-sm sm:flex-col sm:items-stretch sm:justify-between sm:rounded-2xl sm:p-4">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-[#0A2568] uppercase sm:text-[10px]">
+                            <Gift className="h-2.5 w-2.5" />
+                            <span>Offer</span>
                           </span>
-                          <h3 className="mt-2 line-clamp-1 text-sm font-extrabold text-white sm:text-base">
+                          <h3 className="mt-1 truncate text-xs font-extrabold text-white sm:mt-2 sm:text-base">
                             {topOffer
                               ? `${topOffer.title} · ₹${Math.round(topOffer.price_paise / 100)}`
-                              : 'NORCET PYQ Bundle Deal'}
+                              : 'NORCET PYQ Bundle'}
                           </h3>
-                          <p className="mt-0.5 text-[11px] text-amber-100">
+                          <p className="mt-0.5 hidden text-[11px] text-amber-100 sm:block">
                             {topOffer
                               ? `All ${topOffer.tests.length} papers unlocked together`
-                              : 'Save big on complete mock test bundles'}
+                              : 'Save big on complete bundles'}
                           </p>
                         </div>
-                        <div className="mt-3">
+                        <div className="shrink-0 sm:mt-3">
                           <button
                             type="button"
                             onClick={() => setTab('tests')}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-extrabold text-[#0A2568] shadow-xs transition hover:bg-amber-200"
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-3 py-1.5 text-[11px] font-extrabold text-[#0A2568] shadow-xs transition hover:bg-amber-200 sm:px-4 sm:text-xs"
                           >
-                            <span>View Offer</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
+                            <span>View</span>
+                            <ArrowRight className="h-3 w-3" />
                           </button>
                         </div>
                       </div>
@@ -1200,15 +1258,48 @@ export function MtStudentDashboard({
                 </div>
               ) : null}
 
-              {/* B. Test Performance and Ranking (Important Results on Top) */}
+              {/* B. Test Performance and Ranking (Lazy-loaded ONLY when user clicks Show Test History) */}
               <div
                 id="recent-results"
-                className="rounded-[22px] border border-slate-200/80 bg-white p-5 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6"
+                className="rounded-[22px] border border-blue-100/80 bg-white p-5 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6"
               >
-                <h2 className="text-base font-extrabold text-[#0F172A]">
-                  Recent Results &amp; Rankings
-                </h2>
-                {data.recentTestPerformance.length === 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#0F172A]">
+                      Test History &amp; Rankings
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {historyLoaded
+                        ? 'Your recent attempts, marks, and all-India ranks.'
+                        : 'Load your past test attempts, marks, and rankings on demand.'}
+                    </p>
+                  </div>
+                  {!historyLoaded ? (
+                    <button
+                      type="button"
+                      disabled={loadingHistory}
+                      onClick={() => void loadHistory()}
+                      className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-5 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95 active:scale-95 disabled:opacity-80"
+                    >
+                      {loadingHistory ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Loading History...</span>
+                        </>
+                      ) : (
+                        <span>Show Test History</span>
+                      )}
+                    </button>
+                  ) : null}
+                </div>
+
+                {loadingHistory ? (
+                  <div className="mt-4 animate-pulse space-y-2.5">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="h-12 rounded-xl bg-slate-100" />
+                    ))}
+                  </div>
+                ) : !historyLoaded ? null : data.recentTestPerformance.length === 0 ? (
                   <p className="mt-3 text-sm text-slate-500">
                     You haven&apos;t completed any mock tests yet. Visit{' '}
                     <button
@@ -1275,8 +1366,9 @@ export function MtStudentDashboard({
                 )}
               </div>
 
-              {/* C. Performance Overview */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
+              {/* C. Performance Overview (shown after history is loaded) */}
+              {historyLoaded ? (
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-[#0F172A]">Performance Overview</h2>
                   <span className="rounded-full bg-[#007AFF]/10 px-3 py-1 text-xs font-bold text-[#007AFF]">
@@ -1334,6 +1426,7 @@ export function MtStudentDashboard({
                   </div>
                 </div>
               </div>
+              ) : null}
 
               {/* D. Recent Activity */}
               <div className="grid gap-5 lg:grid-cols-2">
@@ -1653,7 +1746,13 @@ export function MtStudentDashboard({
               </div>
 
               <div className="rounded-[22px] border border-blue-100/80 bg-white p-4 shadow-[0_10px_24px_-8px_rgba(15,43,107,0.08)] sm:p-6">
-                {data.paymentHistory.length === 0 ? (
+                {!paymentsLoaded ? (
+                  <div className="animate-pulse space-y-3 py-2">
+                    {[1, 2, 3, 4].map((n) => (
+                      <div key={n} className="h-14 rounded-xl bg-slate-100" />
+                    ))}
+                  </div>
+                ) : data.paymentHistory.length === 0 ? (
                   <p className="py-6 text-center text-sm font-medium text-slate-500">
                     No transactions found yet.
                   </p>
@@ -1944,9 +2043,16 @@ export function MtStudentDashboard({
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="min-h-[44px] rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-7 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-[#0A2568] to-[#1A73E8] px-7 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 disabled:opacity-70"
                   >
-                    {savingProfile ? 'Saving...' : 'Save Profile'}
+                    {savingProfile ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <span>Save Profile</span>
+                    )}
                   </button>
                   <button
                     type="button"
