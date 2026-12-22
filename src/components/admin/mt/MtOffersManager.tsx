@@ -25,6 +25,7 @@ export function MtOffersManager({ tests }: { tests: OfferTestOption[] }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [offers, setOffers] = useState<OfferRow[]>([]);
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [title, setTitle] = useState('');
@@ -41,6 +42,11 @@ export function MtOffersManager({ tests }: { tests: OfferTestOption[] }) {
       const json = (await res.json()) as { offers?: OfferRow[]; error?: { message: string } };
       if (res.ok && json.offers) {
         setOffers(json.offers);
+        setPriceDrafts(
+          Object.fromEntries(
+            json.offers.map((o) => [o.id, String(Math.round(o.price_paise / 100))])
+          )
+        );
       } else {
         setMsg({ ok: false, text: json.error?.message || 'Could not load offers.' });
       }
@@ -105,6 +111,32 @@ export function MtOffersManager({ tests }: { tests: OfferTestOption[] }) {
       });
       if (res.ok) {
         await loadOffers();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateOfferPrice(offer: OfferRow) {
+    const nextInr = Number(priceDrafts[offer.id] ?? '');
+    if (!Number.isFinite(nextInr) || nextInr < 1) {
+      setMsg({ ok: false, text: 'Enter a valid price (minimum ₹1).' });
+      return;
+    }
+    setSaving(true);
+    setMsg(null);
+    try {
+      const res = await fetch('/api/admin/mt/offers', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: offer.id, price_inr: nextInr }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: { message: string } };
+      if (res.ok) {
+        setMsg({ ok: true, text: `Updated "${offer.title}" price to ₹${nextInr}.` });
+        await loadOffers();
+      } else {
+        setMsg({ ok: false, text: json.error?.message || 'Could not update price.' });
       }
     } finally {
       setSaving(false);
@@ -301,7 +333,28 @@ export function MtOffersManager({ tests }: { tests: OfferTestOption[] }) {
                         {o.tests.map((t) => t.title).join(', ') || 'No tests'}
                       </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] font-semibold text-[#486581]">₹</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={priceDrafts[o.id] ?? String(Math.round(o.price_paise / 100))}
+                          onChange={(e) =>
+                            setPriceDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))
+                          }
+                          aria-label={`Price in INR for ${o.title}`}
+                          className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#0B1F3A]"
+                        />
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void updateOfferPrice(o)}
+                          className="rounded-lg bg-[#0B1F3A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#17355E] disabled:opacity-50"
+                        >
+                          Save Price
+                        </button>
+                      </div>
                       <button
                         type="button"
                         disabled={saving}
